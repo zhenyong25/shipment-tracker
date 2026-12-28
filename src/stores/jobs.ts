@@ -270,6 +270,26 @@ export function applyShippingDoc(job: Job, doc: ShippingDoc, fileName: string) {
   if (has('commercial_invoice') && has('packing_list')) tick(job, ['im_inv_pkl'])
 }
 
+/** Puts right the steps of a job from before document dates were kept. `dates` has the dates just read, by `docId`. */
+export function applyDocDates(job: Job, dates: Map<string, string>, bookingDate?: string) {
+  for (const d of job.received ?? []) d.docDate ??= dates.get(docId(d))
+  job.bookingDate ??= bookingDate
+  for (const { id } of JOB_TYPES[job.type].steps) {
+    const old = job.steps[id]
+    const date = documentDate(job, id)
+    // A haulier may be arranged, or a booking made, before the invoice that also proves it.
+    const proven = !['haulier', 'im_transport'].includes(id) && (!['booking', 'job_sheet'].includes(id) || !!job.bookingDate)
+    if (!old || !date || date === old || !proven) continue
+    job.steps[id] = date
+    if (!isInvoiceStep(id)) continue
+    // Steps that the invoice ticked at the same moment have the same wrong date.
+    for (const steps of Object.values(INVOICE_STEPS)) {
+      if (steps.includes(id)) for (const s of steps) if (job.steps[s] === old) job.steps[s] = documentDate(job, s) || old
+    }
+  }
+}
+export const docId = (d: { type: string; refNo: string }) => `${d.type} ${d.refNo}`
+
 export function removeInvoice(job: Job, invoiceNo: string) {
   const removed = job.invoices.find((i) => i.invoiceNo === invoiceNo)
   if (!removed) return

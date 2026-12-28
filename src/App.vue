@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CloudUpload, FolderOpen, Globe2, LayoutList, LoaderCircle, Plus, TriangleAlert, X } from '@lucide/vue'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import BrandMark from './components/BrandMark.vue'
 import FileViewer from './components/FileViewer.vue'
@@ -8,6 +8,7 @@ import ConfirmDialog from './components/ConfirmDialog.vue'
 import SharedGate from './components/SharedGate.vue'
 import { isShared } from './config'
 import { initials } from './lib/initials'
+import { fixOldDates } from './lib/oldDates'
 import { useJobStore } from './stores/jobs'
 import { useSessionStore } from './stores/session'
 
@@ -15,6 +16,7 @@ const store = useJobStore()
 const route = useRoute()
 const session = isShared ? useSessionStore() : undefined
 const inside = computed(() => !session || (!!session.userId && store.loaded))
+watch(inside, (is) => { if (is) fixOldDates(store) }, { immediate: true })
 const signedOut = computed(() => !!session && session.ready && !session.userId)
 /** Pages where the globe fills the screen, with everything else on top of it. */
 const immersive = computed(() => signedOut.value || (inside.value && !!route.meta.immersive))
