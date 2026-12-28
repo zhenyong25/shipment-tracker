@@ -1,11 +1,13 @@
+import type { CargoLine, PerUnit } from './cargo'
 import { CHARGES, chargeOf } from './charges'
 import type { StoredFile } from './files'
 import type { Share } from './tracking'
 import type { ShippingDocType } from './shippingDocs'
+import { round2 } from './round'
 import { isImport, JOB_TYPES, type InvoiceKind, type JobType } from './jobTypes'
 
-export interface Container { no: string; seal?: string; delivery: string; advise: string; place: string; /** When the empty container went back to the depot. */ returned?: string }
-export interface ChargeEntry { /** Expected cost in MYR. It counts until the real cost is in. */ planned?: number; cost?: number; amount?: number; costUsd?: number; amountUsd?: number }
+export interface Container { no: string; seal?: string; /** Such as 40HC. */ size?: string; delivery: string; advise: string; place: string; /** When the empty container went back to the depot. */ returned?: string }
+export interface ChargeEntry { /** Expected cost in MYR. It counts until the real cost is in. */ planned?: number; cost?: number; amount?: number; costUsd?: number; amountUsd?: number; per?: PerUnit }
 
 export interface InvoiceLine {
   name: string
@@ -44,6 +46,8 @@ export interface Job {
   completed: boolean
   fields: Record<string, string>
   containers: Container[]
+  /** The packing list, when it has been entered. */
+  cargo?: CargoLine[]
   /** Step or document id, and its date: that of the document behind it, or else the day it was ticked. */
   steps: Record<string, string>
   docs: Record<string, string>
@@ -66,7 +70,7 @@ export interface Job {
   share?: Share
 }
 
-export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
+export { round2 }
 export const sum = (ns: number[]) => round2(ns.reduce((a, b) => a + b, 0))
 
 export function toDateString(d: Date): string {

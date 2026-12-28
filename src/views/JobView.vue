@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ArrowRight, Calculator, Check, CircleCheckBig, ClipboardList, FileClock, FilePen, FolderOpen, Link2, RotateCcw, Trash2, TriangleAlert } from '@lucide/vue'
+import { ArrowRight, Calculator, Check, CircleCheckBig, ClipboardList, FileClock, FilePen, FolderOpen, Link2, Package, RotateCcw, Trash2, TriangleAlert } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NotFoundView from './NotFoundView.vue'
 import CostingSheet from '../components/CostingSheet.vue'
 import FieldGroups from '../components/FieldGroups.vue'
 import MoneyStrip from '../components/MoneyStrip.vue'
+import CargoSheet from '../components/CargoSheet.vue'
 import HistoryList from '../components/HistoryList.vue'
 import JobDocuments from '../components/JobDocuments.vue'
 import { customer, documentDate, dueLabel, formatDate, nextStep, progressLabel, toDateString, type Job } from '../lib/job'
@@ -30,7 +31,7 @@ const job = computed(() => store.byId(props.id))
 const sharing = ref(false)
 const urgent = computed(() => urgentContainers(job.value!).sort((a, b) => a.left - b.left)[0])
 const def = computed(() => JOB_TYPES[job.value!.type])
-const tab = computed(() => (['documents', 'costing', ...(isShared ? ['history'] : [])].includes(String(route.query.tab)) ? String(route.query.tab) : 'sheet'))
+const tab = computed(() => (['cargo', 'documents', 'costing', ...(isShared ? ['history'] : [])].includes(String(route.query.tab)) ? String(route.query.tab) : 'sheet'))
 
 async function save(change: (job: Job) => void) {
   const jobNo = job.value?.jobNo
@@ -101,12 +102,14 @@ async function remove() {
 
     <nav class="tabs" aria-label="Job sections">
       <RouterLink :to="{ query: {} }" :aria-current="tab === 'sheet' ? 'page' : undefined"><ClipboardList />Job sheet</RouterLink>
+      <RouterLink :to="{ query: { tab: 'cargo' } }" :aria-current="tab === 'cargo' ? 'page' : undefined"><Package />Cargo</RouterLink>
       <RouterLink :to="{ query: { tab: 'documents' } }" :aria-current="tab === 'documents' ? 'page' : undefined"><FolderOpen />{{ def.containerPlace ? 'Documents and containers' : 'Documents' }}</RouterLink>
       <RouterLink :to="{ query: { tab: 'costing' } }" :aria-current="tab === 'costing' ? 'page' : undefined"><Calculator />Costing</RouterLink>
       <RouterLink v-if="isShared" :to="{ query: { tab: 'history' } }" :aria-current="tab === 'history' ? 'page' : undefined"><FileClock />History</RouterLink>
     </nav>
 
     <CostingSheet v-if="tab === 'costing'" :job="job" :save="save" />
+    <CargoSheet v-else-if="tab === 'cargo'" :job="job" :save="save" />
     <JobDocuments v-else-if="tab === 'documents'" :job="job" :save="save" />
     <HistoryList v-else-if="tab === 'history'" :job-id="job.id" :version="store.pending.length ? undefined : job.updatedAt" />
     <template v-else>

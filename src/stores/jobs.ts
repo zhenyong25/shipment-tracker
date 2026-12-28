@@ -1,6 +1,7 @@
 import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import { isShared } from '../config'
+import { workOut } from '../lib/cargo'
 import { files, localFiles, type StoredFile } from '../lib/files'
 import { jobDatabase, type JobDatabase, type JobRow } from '../lib/database'
 import { documentDate, invoiceKind, newJob, toDateString, type Job, type SupplierInvoice } from '../lib/job'
@@ -18,6 +19,7 @@ const MAX_TRIES = 5
 function changed(job: Job, change: Change): Job {
   const next = copy(job)
   change(next)
+  workOut(next)
   next.updatedAt = new Date().toISOString()
   return next
 }
@@ -165,6 +167,7 @@ export function setupJobs(database?: JobDatabase) {
     checkJobNo(jobNo)
     const job = newJob(type, jobNo.trim())
     change(job)
+    workOut(job)
     await insert(job)
     return job.id
   }
