@@ -4,7 +4,7 @@ import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { Globe, type GlobeVoyage, type Inset } from '../lib/globe'
 
 const props = withDefaults(defineProps<{ voyages?: GlobeVoyage[]; selected?: string | null; inset?: Inset; tools?: boolean; /** Example routes with craft that keep moving. */ tour?: 'playing' | 'paused'; /** Moves in on Malaysia. */ close?: boolean }>(), { voyages: () => [], selected: null })
-const emit = defineEmits<{ select: [id: string | null] }>()
+const emit = defineEmits<{ select: [id: string | null]; /** How far a craft on the tour is. */ sail: [id: string, fraction: number] }>()
 const box = ref<HTMLElement>()
 const globe = shallowRef<Globe>()
 const failed = ref(false)
@@ -18,6 +18,7 @@ onMounted(() => {
     return
   }
   if (props.inset) globe.value.setInset(props.inset)
+  globe.value.onSail = (id, fraction) => emit('sail', id, fraction)
   if (props.tour) globe.value.setTour(props.tour === 'paused')
   globe.value.setVoyages(props.voyages)
   globe.value.select(props.selected)

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { ArrowRight, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, Pause, Plane, Play, Ship, TriangleAlert } from '@lucide/vue'
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BrandMark from '../components/BrandMark.vue'
-import type { Inset } from '../lib/globe'
+import type { GlobeVoyage, Inset } from '../lib/globe'
 import { VERSION } from '../config'
-import { FEATURED, TOUR } from '../lib/tour'
+import { eventsOf, FEATURED, passed, stage, TOUR } from '../lib/tour'
 import { useSessionStore } from '../stores/session'
 
 const ShipmentGlobe = defineAsyncComponent(() => import('../components/ShipmentGlobe.vue'))
@@ -39,25 +39,50 @@ async function signIn() {
 }
 const checkCaps = (e: KeyboardEvent) => (capsLock.value = e.getModifierState?.('CapsLock') ?? false)
 
-// The globe goes from route to route, until someone picks one.
+// The globe goes from route to route, and back out in between, until someone picks one.
 const NEXT_MS = 8000
 const routes = FEATURED.map((id) => TOUR.find((v) => v.id === id)!)
 const featured = ref<string | null>(null)
 const playing = ref(!matchMedia('(prefers-reduced-motion: reduce)').matches)
 const picked = ref(false)
 const running = computed(() => playing.value && !picked.value && !busy.value)
+const STOPS = FEATURED.flatMap((id, i) => (i % 2 ? [id] : [null, id]))
+let stop = 0
 let timer = 0
 onMounted(() => {
   timer = window.setInterval(() => {
     if (!running.value || document.hidden) return
-    const stops = [null, ...FEATURED]
-    featured.value = stops[(stops.indexOf(featured.value) + 1) % stops.length] ?? null
+    stop = (stop + 1) % STOPS.length
+    featured.value = STOPS[stop] ?? null
   }, NEXT_MS)
 })
 onBeforeUnmount(() => clearInterval(timer))
 function pick(id: string | null) {
   picked.value = !!id && id !== featured.value
   featured.value = picked.value ? id : null
+}
+
+// The cards and the news follow the ships and planes on the globe.
+const NEWS_MS = 2600
+const cards = new Map<string, HTMLElement>()
+const stages = reactive(Object.fromEntries(TOUR.map((v) => [v.id, stage(v, v.fraction)])))
+const at = new Map(TOUR.map((v) => [v.id, v.fraction]))
+interface News { key: number; voyage: GlobeVoyage; text: string }
+const news = ref<News[]>(['mumbai', 'hongkong', 'hamburg'].map((id, key) => {
+  const voyage = TOUR.find((v) => v.id === id)!
+  return { key, voyage, text: eventsOf(voyage)[1]![1] }
+}))
+let told = 0
+function sail(id: string, fraction: number) {
+  const voyage = TOUR.find((v) => v.id === id)!
+  const before = at.get(id)!
+  at.set(id, fraction)
+  cards.get(id)?.style.setProperty('--at', String(fraction))
+  stages[id] = stage(voyage, fraction)
+  const text = passed(voyage, before, fraction)
+  if (!text || performance.now() - told < NEWS_MS) return
+  told = performance.now()
+  news.value = [{ key: told, voyage, text }, ...news.value].slice(0, 3)
 }
 
 // The space that the words and buttons take up, so the globe stays clear of them.
@@ -71,15 +96,19 @@ onBeforeUnmount(() => observer.disconnect())
 <template>
   <div class="home sign-in">
     <section class="scene" aria-label="Example routes">
-      <ShipmentGlobe :voyages="TOUR" :selected="featured" :inset="inset" :tour="playing ? 'playing' : 'paused'" :close="busy" @select="pick" />
+      <ShipmentGlobe :voyages="TOUR" :selected="featured" :inset="inset" :tour="playing ? 'playing' : 'paused'" :close="busy" @select="pick" @sail="sail" />
+      <TransitionGroup tag="ul" name="news" class="news" aria-hidden="true">
+        <li v-for="n in news" :key="n.key" :class="n.voyage.direction"><component :is="n.voyage.air ? Plane : Ship" /><span><strong>{{ n.text }}</strong><small>{{ n.voyage.from.name }} to {{ n.voyage.to.name }}</small></span></li>
+      </TransitionGroup>
       <button type="button" class="scene-pause" :aria-label="playing ? 'Pause animation' : 'Play animation'" :title="playing ? 'Pause animation' : 'Play animation'" @click="playing = !playing"><Pause v-if="playing" /><Play v-else /></button>
       <div ref="words" class="scene-text">
         <h2>Every shipment, in one place</h2>
-        <p>Follow imports and exports from port to port, with their documents and costs.</p>
+        <p class="scene-label"><i></i>Example shipments, moving with the globe. Pick one to follow it.</p>
         <div class="scene-routes" role="group" aria-label="Fly to an example route">
-          <button v-for="r in routes" :key="r.id" type="button" :class="r.direction" :aria-pressed="featured === r.id" @click="pick(r.id)">
-            <span class="tile"><Plane v-if="r.air" /><Ship v-else /></span>
-            <span><small>{{ r.air ? 'Air' : 'Sea' }} {{ r.direction }}</small><strong>{{ r.from.name }} <ArrowRight aria-label="to" /> {{ r.to.name }}</strong></span>
+          <button v-for="r in routes" :key="r.id" :ref="(el) => { if (el) cards.set(r.id, el as HTMLElement) }" type="button" :class="r.direction" :aria-pressed="featured === r.id" @click="pick(r.id)">
+            <span class="leg-top"><small>{{ r.air ? 'Air' : 'Sea' }} {{ r.direction }}</small><small class="leg-stage" :class="{ near: stages[r.id]!.startsWith('Arriv') }" aria-hidden="true">{{ stages[r.id] }}</small></span>
+            <strong>{{ r.from.name }} <ArrowRight aria-label="to" /> {{ r.to.name }}</strong>
+            <span class="leg-line" aria-hidden="true"><i></i><span><Plane v-if="r.air" /><Ship v-else /></span></span>
           </button>
         </div>
       </div>

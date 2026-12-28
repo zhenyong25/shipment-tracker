@@ -69,6 +69,6 @@ describe('sea routes', () => {
 })
 
 it('knows every port on the sign-in page', () => {
-  expect(TOUR).toHaveLength(6)
+  expect(TOUR).toHaveLength(11)
   for (const id of FEATURED) expect(TOUR.some((v) => v.id === id), id).toBe(true)
 })
