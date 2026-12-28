@@ -4,6 +4,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import LoginView from '../views/LoginView.vue'
 import MoveJobs from './MoveJobs.vue'
+import { lookAtAll } from '../lib/liveTracking'
 import { useJobStore } from '../stores/jobs'
 import { useRecordStore } from '../stores/records'
 import { useSessionStore } from '../stores/session'
@@ -25,7 +26,10 @@ async function start() {
     const name = await session.staffName()
     if (user !== session.userId) return
     access.value = name === undefined ? 'none' : 'staff'
-    if (access.value === 'staff') await store.refresh()
+    if (access.value === 'staff') {
+      await store.refresh()
+      lookAtAll()
+    }
   } catch (e) {
     if (user === session.userId) error.value = (e as Error).message
   }
@@ -37,7 +41,7 @@ watch(() => session.userId, (id) => {
 }, { immediate: true })
 
 const refresh = () => {
-  if (access.value === 'staff' && session.userId && document.visibilityState === 'visible') store.refresh()
+  if (access.value === 'staff' && session.userId && document.visibilityState === 'visible') store.refresh().then(lookAtAll)
 }
 const warnUnsaved = (e: BeforeUnloadEvent) => {
   if (store.pending.length) e.preventDefault()

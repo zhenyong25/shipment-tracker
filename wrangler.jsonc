@@ -2,9 +2,18 @@
   // The name must match the project name in the Cloudflare dashboard.
   "name": "shipment-tracker",
   "compatibility_date": "2026-12-01",
+  "main": "worker/index.ts",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     // Lets a link such as /shipments/123 open directly.
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    // Everything else is a file, and is served without running any code.
+    "run_worker_first": ["/api/*"]
+  },
+  // The same two public values as in src/config.ts. The ShipsGo key is a secret: SHIPSGO_TOKEN, only in the Cloudflare dashboard.
+  "vars": {
+    "SUPABASE_URL": "https://ccyjznbqfwepcwpkpljl.supabase.co",
+    "SUPABASE_KEY": "sb_publishable_ozn7oFHhKc_os0OpFfW7Pg_ZGIQ90eY"
   }
 }

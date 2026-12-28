@@ -14,6 +14,7 @@ Tracks freight forwarding jobs from quotation to billing. Built with Vue 3, Pini
 - Save carrier rates, quote from them, send the quotation as a PDF, and turn it into a job
 - Enter the cargo once: volume, chargeable weight and prices per unit work themselves out
 - Prepare the customs declaration: HS codes, estimated duty and tax, and a warning while a permit is missing
+- Follow ships and flights at the carrier, so that a new ETA reaches the job by itself (needs a ShipsGo account)
 - Count down the free time of each import container
 - Find a job from any page by its container, BL or job number (press `/`)
 - See imports and exports on a 3D globe, with the progress of each one beside it
@@ -51,6 +52,7 @@ Needs Node.js 22 or later.
 - `src/lib/quotes.ts`: quotations and carrier rates, and how a quotation becomes a job
 - `src/lib/customers.ts`: what customers owe, by age, and their credit limits
 - `src/lib/records.ts`: where quotations, rates and customers are kept, beside the jobs
+- `src/lib/live.ts`: what the carrier's news changes on a job. `worker/index.ts` is the part on Cloudflare that asks ShipsGo.
 - `src/lib/money.ts`: profit across jobs, and what is still to bill or pay
 - `src/lib/documents.ts`: reads bookings and invoices, and matches charges to codes. Add other carriers here.
 - `src/lib/shippingDocs.ts`: reads BLs, arrival notices, trade documents and Form E, and matches them to jobs
@@ -110,6 +112,18 @@ After that, merging to `main` publishes the app.
 
 The sign-in and account pages show the version, which is the start of the GitHub commit that is live.
 
+## Live tracking
+
+Uses [ShipsGo](https://shipsgo.com), for sea and air. Following a new shipment uses one of the account's credits.
+
+1. Open a ShipsGo account with API access, and copy the API token (the "user token").
+2. In the Cloudflare dashboard, open the `shipment-tracker` Worker, then Settings, then Variables and Secrets.
+3. Add a variable of the type **Secret** with the name `SHIPSGO_TOKEN` and the token as its value, and deploy.
+   Never put the token in this repository, or in the Supabase settings.
+
+Then open a sea or air job and choose "Follow shipment" on its job sheet. ShipsGo gets the BL, booking, container or air waybill number, and nothing else about the job.
+Followed jobs are checked every 6 hours while someone has the app open. It only works on the published app, not with `npm run dev`.
+
 ## Logo
 
 The logo is `src/assets/brand/logo.png`. It shows in the header and on the sign-in page. To change it, replace that file (`logo.svg` and `logo.webp` work too, but keep only one). The browser tab uses `public/favicon.png`.
@@ -123,4 +137,4 @@ The logo is `src/assets/brand/logo.png`. It shows in the header and on the sign-
 - Coastlines: [world-atlas](https://github.com/topojson/world-atlas) (ISC), from Natural Earth
 - 3D: [three.js](https://threejs.org) (MIT). Font: [Figtree](https://github.com/erikdkennedy/figtree) (OFL)
 
-Positions on the globe are estimates from each job's ETD and ETA. They aren't live tracking and aren't for navigation.
+Positions on the globe are estimates from each job's ETD and ETA. Live tracking changes those dates, but doesn't give the position at sea. Not for navigation.

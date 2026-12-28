@@ -5,6 +5,7 @@ import { CHARGES, chargeOf } from './charges'
 import type { StoredFile } from './files'
 import type { Share } from './tracking'
 import type { ShippingDocType } from './shippingDocs'
+import type { Live } from './live'
 import { round2 } from './round'
 import { isImport, JOB_TYPES, type InvoiceKind, type JobType } from './jobTypes'
 
@@ -60,6 +61,8 @@ export interface Job {
   freeDays?: number
   /** When the containers came off the ship. Until it is known, the ETA is used. */
   dischargedOn?: string
+  /** What the carrier says, when the shipment is followed. */
+  live?: Live
   invoices: SupplierInvoice[]
   /** The quotation it was made from. */
   quoteId?: string
