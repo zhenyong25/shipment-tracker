@@ -1,4 +1,4 @@
-import { CHARGES } from './charges'
+import { AFR, CHARGES } from './charges'
 import { round2, sum, type InvoiceLine } from './job'
 import { isImport, type InvoiceKind, type JobType } from './jobTypes'
 import { clean, CONTAINER_NO, rowAt, toIsoDate, toNumber, valueOf, withoutBlanks, type TextItem } from './pdfText'
@@ -213,6 +213,7 @@ export function parseDocument(items: TextItem[]): ParsedDoc {
 }
 
 const CHARGE_RULES: [invoice: RegExp, sheet: RegExp][] = [
+  [AFR, /^AFR/i],
   [/OCEAN FREIGHT/i, /^Ocean Freight/i],
   [/BUNKER|\bBAF\b|\bEBS\b/i, /Bunker/i],
   [/LOADING DOCUMENTATION|BILL OF LADING|B\/L FEE/i, /^Bill Of Lading/i],

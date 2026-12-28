@@ -121,8 +121,10 @@ it('suggests costing lines from the right sheet, and flags guesses', () => {
   expect(code('sea_export', "SPECIAL BUNKER SURCHARGE(20')")).toEqual(['SE-00007', true])
   expect(code('sea_export_local', "SPECIAL BUNKER SURCHARGE(20')")).toEqual(['SE-00003', true])
   expect(code('sea_export', "Seal Fee Surcharge(20')")).toEqual(['SE-00006', true])
-  expect(code('sea_export', 'AFR SURCHARGE(AFS)')).toEqual(['SE-00020', false])
-  expect(code('sea_export_local', 'AFR SURCHARGE(AFS)')).toEqual([undefined, false])
+  expect(suggestCharge('sea_export', 'AFR SURCHARGE(AFS)')).toEqual({ chargeId: '1-SE-00020', sure: true })
+  expect(code('sea_export', 'SOMETHING NEW')).toEqual(['SE-00020', false])
+  expect(suggestCharge('sea_export_local', 'AFR SURCHARGE(AFS)')).toEqual({ chargeId: '1-SE-00020', sure: true })
+  expect(code('sea_export_local', 'SOMETHING NEW')).toEqual([undefined, false])
 })
 
 it('has unique charge ids in every sheet', () => {
