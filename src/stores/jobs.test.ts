@@ -1,0 +1,93 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { applyBooking, applyInvoice, removeInvoice, useJobStore } from './jobs'
+import { CHARGES } from '../lib/charges'
+import { nextStep, siIsUrgent, totals, type CarrierInvoice } from '../lib/job'
+
+const freight = CHARGES.sea_export[0]!.id
+const invoice = (no = 'INV1'): CarrierInvoice => ({
+  invoiceNo: no, date: '2030-01-05', fileName: 'x.pdf', lines: [{ name: 'OCEAN FREIGHT', currency: 'USD', rate: 4.2565, foreign: 20, myr: 85.13, chargeId: freight }],
+})
+const freshStore = () => {
+  setActivePinia(createPinia())
+  return useJobStore()
+}
+beforeEach(() => {
+  vi.restoreAllMocks()
+  localStorage.clear()
+})
+
+it('opens a job sheet from a booking, and keeps it after a reload', () => {
+  const store = freshStore()
+  const id = store.create('sea_export', 'J1', (j) => applyBooking(j, { bookingNo: 'BK1', vessel: 'DEMO' }, 'b.pdf'))
+  const job = freshStore().byId(id)!
+  expect(job.fields.vessel).toBe('DEMO')
+  expect(Object.keys(job.steps)).toEqual(['booking', 'job_sheet'])
+  expect(nextStep(job)?.id).toBe('haulier')
+})
+
+it('finds the job by booking or MBL number, never by a near match', () => {
+  const store = freshStore()
+  store.create('sea_export', 'J1', (j) => (j.fields.bookingNo = 'SNKO276'))
+  store.create('sea_export', 'J2', (j) => (j.fields.mblNo = 'SNKO300'))
+  expect(store.byBlNo('snko276')?.jobNo).toBe('J1')
+  expect(store.byBlNo('SNKO300')?.jobNo).toBe('J2')
+  expect(store.byBlNo('SNKO275')).toBeUndefined()
+  expect(store.byBlNo('')).toBeUndefined()
+})
+
+it('adds invoice costs to the costing, and only fills blank shipment details', () => {
+  const store = freshStore()
+  const id = store.create('sea_export', 'J1', (j) => (j.fields.vessel = 'KEEP ME'))
+  store.update(id, (j) => applyInvoice(j, invoice(), { vessel: 'OTHER', pod: 'QINGDAO' }, ['ABCU1234567']))
+  store.update(id, (j) => (j.charges[freight] = { cost: 10, amount: 150 }))
+  const job = store.byId(id)!
+  expect(job.fields).toMatchObject({ vessel: 'KEEP ME', pod: 'QINGDAO' })
+  expect(job.steps.carrier_invoice).toBeTruthy()
+  expect(totals(job)).toMatchObject({ cost: 95.13, amount: 150, profit: 54.87 })
+  expect(() => store.assertNewInvoice('inv1')).toThrow('already in job J1')
+  store.update(id, (j) => removeInvoice(j, 'INV1'))
+  expect(totals(store.byId(id)!).cost).toBe(10)
+  expect(store.byId(id)!.steps.carrier_invoice).toBeUndefined()
+})
+
+it('gives no profit for USD entries until there is a rate', () => {
+  const store = freshStore()
+  const id = store.create('sea_export', 'J1', (j) => (j.charges[freight] = { costUsd: 100, amountUsd: 120 }))
+  expect(totals(store.byId(id)!).profit).toBeNull()
+  store.update(id, (j) => (j.fxRate = 4.25))
+  expect(totals(store.byId(id)!).profit).toBe(85)
+})
+
+it('numbers jobs per type and month, and rejects a number already used', () => {
+  const store = freshStore()
+  const now = new Date(2026, 11, 28)
+  expect(store.suggestJobNo('sea_export', now)).toBe('SE-2612-001')
+  store.create('sea_export', 'SE-2612-009')
+  expect(store.suggestJobNo('sea_export', now)).toBe('SE-2612-010')
+  expect(store.suggestJobNo('air_import', now)).toBe('AI-2612-001')
+  expect(() => store.create('sea_export', 'se-2612-009')).toThrow('already used')
+})
+
+it('warns about the SI near the cut-off, until it is ticked', () => {
+  const store = freshStore()
+  const id = store.create('sea_export', 'J1', (j) => Object.assign(j.fields, { etdPol: '2030-01-11', siCutoff: '2030-01-08T12:00' }))
+  expect(siIsUrgent(store.byId(id)!, new Date(2030, 0, 4))).toBe(false)
+  expect(siIsUrgent(store.byId(id)!, new Date(2030, 0, 5))).toBe(true)
+  store.update(id, (j) => (j.steps.si = '2030-01-05'))
+  expect(siIsUrgent(store.byId(id)!, new Date(2030, 0, 5))).toBe(false)
+})
+
+it('leaves the job unchanged when saving fails', () => {
+  const store = freshStore()
+  const id = store.create('sea_export', 'J1')
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full') })
+  expect(() => store.update(id, (j) => (j.fields.vessel = 'X'))).toThrow('full')
+  expect(store.byId(id)!.fields.vessel).toBeUndefined()
+})
+
+it('sets unreadable data aside instead of losing it', () => {
+  localStorage.setItem('shipment-tracker:jobs:v1', '{broken')
+  expect(freshStore().jobs).toEqual([])
+  expect(localStorage.getItem('shipment-tracker:jobs:v1:unreadable')).toBe('{broken')
+})

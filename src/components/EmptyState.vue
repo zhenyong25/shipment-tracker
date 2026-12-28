@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { useShipmentStore } from '../stores/shipments'
-const store = useShipmentStore()
+import { useJobStore } from '../stores/jobs'
+const store = useJobStore()
 </script>
 
 <template>
   <div class="empty">
-    <h2>No shipments yet</h2>
-    <p>Add your first one, or load six made-up shipments to look around.</p>
+    <h2>No jobs yet</h2>
+    <p>Upload a booking confirmation to open a job sheet from it, or start with a blank one.</p>
     <div class="row">
-      <RouterLink to="/shipments/new" class="btn primary">New shipment</RouterLink>
-      <button type="button" class="btn" @click="store.loadSample()">Load sample data</button>
+      <RouterLink to="/upload" class="btn primary">Upload document</RouterLink>
+      <RouterLink to="/jobs/new" class="btn">New job</RouterLink>
+      <button type="button" class="btn" @click="store.loadSample()">Load made-up samples</button>
     </div>
   </div>
 </template>

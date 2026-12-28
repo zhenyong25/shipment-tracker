@@ -1,9 +1,17 @@
 # Shipment Tracker
 
-Track shipments from booking to delivery. Built with Vue 3, Pinia, Vue Router, TypeScript and Vite.
+Tracks freight forwarding jobs from quotation to billing. Built with Vue 3, Pinia, Vue Router, TypeScript and Vite.
 
-**Shipments are saved in the browser you use.** Other people and devices don't see them, and clearing
-the browser's site data deletes them. Sharing needs a database and a login, which aren't built yet.
+- Upload a booking confirmation (PDF) to fill in the job sheet
+- Upload a shipping line invoice (PDF) to fill in the costing sheet
+- Follow the nine export steps, the document checklist and the profit of each job
+
+PDFs are read in the browser and aren't sent anywhere. Only Sinokor's layouts are supported so far.
+
+**Jobs are saved in the browser you use.** Other people and devices don't see them, and clearing the
+browser's site data deletes them. Sharing needs a database and a login, which aren't built yet.
+
+**Never commit real bookings or invoices.** The tests use made-up documents.
 
 ## Run it
 
@@ -16,8 +24,10 @@ Needs Node.js 22 or later.
 
 ## Where things are
 
-- `src/lib/shipment.ts`: the stages and the rule for "delayed". Edit `STAGES` to match your process.
-- `src/stores/shipments.ts`: the Pinia store. All changes go through it.
+- `src/lib/jobTypes.ts`: the job types, with their job sheet fields, steps and checklists
+- `src/lib/charges.ts`: the charge codes of each costing sheet
+- `src/lib/documents.ts`: reads bookings and invoices, and matches charges to codes. Add other carriers here.
+- `src/stores/jobs.ts`: the Pinia store. All changes go through it.
 - `src/lib/storage.ts`: loading and saving. This is the part to replace when adding a database.
 
 ## Deploy with Cloudflare

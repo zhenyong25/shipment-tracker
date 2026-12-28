@@ -1,38 +1,42 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import EmptyState from '../components/EmptyState.vue'
-import ShipmentTable from '../components/ShipmentTable.vue'
-import { STAGES } from '../lib/shipment'
-import { useShipmentStore } from '../stores/shipments'
+import JobTable from '../components/JobTable.vue'
+import { nextStep, SI_WARNING_DAYS, siIsUrgent } from '../lib/job'
+import { EXPORT_STEPS, JOB_TYPE_IDS, JOB_TYPES } from '../lib/jobTypes'
+import { useJobStore } from '../stores/jobs'
 
-const store = useShipmentStore()
-const active = computed(() => store.shipments.length - store.countByStatus('delivered'))
+const store = useJobStore()
+const active = computed(() => store.sorted.filter((j) => !j.completed))
+const urgent = computed(() => active.value.filter((j) => siIsUrgent(j)))
+const waitingFor = (step: string) => active.value.filter((j) => nextStep(j)?.id === step).length
+const byType = computed(() => JOB_TYPE_IDS.map((t) => ({ t, n: active.value.filter((j) => j.type === t).length })).filter((x) => x.n))
 </script>
 
 <template>
   <h1>Dashboard</h1>
-  <EmptyState v-if="!store.shipments.length" />
+  <EmptyState v-if="!store.jobs.length" />
   <template v-else>
     <p class="lead">
-      {{ active }} active {{ active === 1 ? 'shipment' : 'shipments' }},
-      <RouterLink to="/shipments?status=delayed">{{ store.delayed.length }} delayed</RouterLink>
+      {{ active.length }} active {{ active.length === 1 ? 'job' : 'jobs' }}<template v-for="x in byType" :key="x.t">
+        · <RouterLink :to="`/jobs?type=${x.t}`">{{ x.n }} {{ JOB_TYPES[x.t].label.toLowerCase() }}</RouterLink></template>
     </p>
-    <ol class="pipeline">
-      <li v-for="stage in STAGES" :key="stage.id">
-        <RouterLink :to="`/shipments?status=${stage.id}`" :class="{ zero: !store.countByStatus(stage.id) }">
-          <strong>{{ store.countByStatus(stage.id) }}</strong>
-          <span>{{ stage.label }}</span>
-        </RouterLink>
-      </li>
-    </ol>
-    <section v-if="store.delayed.length">
-      <h2>Needs attention</h2>
-      <p class="muted">Past the expected delivery date and not delivered.</p>
-      <ShipmentTable :shipments="store.delayed" />
+    <section>
+      <h2>Export jobs by next step</h2>
+      <ol class="pipeline">
+        <li v-for="s in EXPORT_STEPS" :key="s.id">
+          <RouterLink :to="`/jobs?next=${s.id}`" :class="{ zero: !waitingFor(s.id) }"><strong>{{ waitingFor(s.id) }}</strong><span>{{ s.label }}</span></RouterLink>
+        </li>
+      </ol>
+    </section>
+    <section v-if="urgent.length">
+      <h2>Shipping instruction due</h2>
+      <p class="muted">The SI isn't ticked, and the cut-off is within {{ SI_WARNING_DAYS }} days or has passed. The ETD is used when no cut-off is set.</p>
+      <JobTable :jobs="urgent" />
     </section>
     <section>
       <h2>Recently updated</h2>
-      <ShipmentTable :shipments="store.sorted.slice(0, 5)" />
+      <JobTable :jobs="store.sorted.slice(0, 5)" />
     </section>
   </template>
 </template>

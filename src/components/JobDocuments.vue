@@ -1,0 +1,56 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { docKey, formatDate, toDateString, type Container, type Job } from '../lib/job'
+import { JOB_TYPES } from '../lib/jobTypes'
+
+const props = defineProps<{ job: Job; save: (change: (job: Job) => void) => void }>()
+const def = computed(() => JOB_TYPES[props.job.type])
+
+function toggle(key: string) {
+  props.save((job) => {
+    if (job.docs[key]) delete job.docs[key]
+    else job.docs[key] = toDateString(new Date())
+  })
+}
+const setContainer = (i: number, key: keyof Container, e: Event) =>
+  props.save((job) => (job.containers[i]![key] = (e.target as HTMLInputElement).value.trim()))
+const addContainer = () => props.save((job) => job.containers.push({ no: '', delivery: '', advise: '', place: '' }))
+const removeContainer = (i: number) => props.save((job) => job.containers.splice(i, 1))
+</script>
+
+<template>
+  <section v-if="def.checklist.length">
+    <h2>Document checklist</h2>
+    <div class="scroll">
+      <table class="list checks">
+        <thead v-if="def.parties.length > 1"><tr><th>Document</th><th v-for="p in def.parties" :key="p">{{ p }}</th></tr></thead>
+        <tbody>
+          <tr v-for="doc in def.checklist" :key="doc">
+            <td>{{ doc }}</td>
+            <td v-for="p in def.parties" :key="p">
+              <label class="check"><input type="checkbox" :checked="!!job.docs[docKey(doc, p)]" :aria-label="docKey(doc, p)" @change="toggle(docKey(doc, p))" />
+                <span>{{ job.docs[docKey(doc, p)] ? formatDate(job.docs[docKey(doc, p)]) : 'Not yet' }}</span></label>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section v-if="def.containerPlace">
+    <h2>Containers</h2>
+    <div v-if="job.containers.length" class="scroll">
+      <table class="costing">
+        <thead><tr><th>Container no</th><th>Delivery</th><th>C/advise</th><th>{{ def.containerPlace }}</th><th></th></tr></thead>
+        <tbody>
+          <tr v-for="(c, i) in job.containers" :key="i">
+            <td v-for="key in (['no', 'delivery', 'advise', 'place'] as const)" :key="key">
+              <input :value="c[key]" :aria-label="`Container ${i + 1} ${key}`" @change="setContainer(i, key, $event)" />
+            </td>
+            <td><button type="button" class="btn" :aria-label="`Remove container ${c.no || i + 1}`" @click="removeContainer(i)">Remove</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <button type="button" class="btn add" @click="addContainer">Add container</button>
+  </section>
+</template>

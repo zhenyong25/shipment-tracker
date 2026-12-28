@@ -1,0 +1,90 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import NotFoundView from './NotFoundView.vue'
+import CostingSheet from '../components/CostingSheet.vue'
+import FieldGroups from '../components/FieldGroups.vue'
+import JobDocuments from '../components/JobDocuments.vue'
+import { customer, formatDate, progressLabel, siIsUrgent, toDateString, type Job } from '../lib/job'
+import { JOB_TYPES } from '../lib/jobTypes'
+import { useJobStore } from '../stores/jobs'
+
+const props = defineProps<{ id: string }>()
+const store = useJobStore()
+const route = useRoute()
+const router = useRouter()
+
+const job = computed(() => store.byId(props.id))
+const def = computed(() => JOB_TYPES[job.value!.type])
+const tab = computed(() => (['documents', 'costing'].includes(String(route.query.tab)) ? String(route.query.tab) : 'sheet'))
+const hasDocuments = computed(() => def.value.checklist.length > 0 || !!def.value.containerPlace)
+const error = ref('')
+
+function save(change: (job: Job) => void) {
+  try {
+    store.update(props.id, change)
+    error.value = ''
+  } catch (e) {
+    error.value = `Not saved. ${(e as Error).message}`
+  }
+}
+function toggleStep(id: string) {
+  save((j) => {
+    if (j.steps[id]) delete j.steps[id]
+    else j.steps[id] = toDateString(new Date())
+  })
+}
+function remove() {
+  if (!confirm(`Delete job ${job.value!.jobNo} and its costing? This can't be undone.`)) return
+  try {
+    store.remove(props.id)
+    router.push('/jobs')
+  } catch (e) {
+    error.value = `Not deleted. ${(e as Error).message}`
+  }
+}
+</script>
+
+<template>
+  <NotFoundView v-if="!job" />
+  <template v-else>
+    <div class="head">
+      <div>
+        <h1>{{ job.jobNo }}</h1>
+        <p class="muted">{{ def.label }} · {{ customer(job) || 'Customer not set' }} · {{ job.fields.pol || '?' }} → {{ job.fields.pod || '?' }} · ETD {{ formatDate(job.fields.etdPol) }}</p>
+        <span class="badges">
+          <span class="badge" :class="{ done: job.completed }">{{ job.completed || !def.steps.length ? progressLabel(job) : `Next: ${progressLabel(job)}` }}</span>
+          <span v-if="siIsUrgent(job)" class="badge late">SI due</span>
+        </span>
+      </div>
+      <div class="row">
+        <button type="button" class="btn" @click="save((j) => (j.completed = !j.completed))">{{ job.completed ? 'Reopen job' : 'Mark completed' }}</button>
+        <button type="button" class="btn danger" @click="remove">Delete</button>
+      </div>
+    </div>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+    <ol v-if="def.steps.length" class="steps">
+      <li v-for="(s, i) in def.steps" :key="s.id">
+        <button type="button" :aria-pressed="!!job.steps[s.id]" @click="toggleStep(s.id)">
+          <span class="dot">{{ job.steps[s.id] ? '✓' : i + 1 }}</span>
+          <strong>{{ s.label }}</strong>
+          <small>{{ job.steps[s.id] ? formatDate(job.steps[s.id]) : 'Not done' }}</small>
+        </button>
+      </li>
+    </ol>
+
+    <nav class="tabs" aria-label="Job sections">
+      <RouterLink :to="{ query: {} }" :aria-current="tab === 'sheet' ? 'page' : undefined">Job sheet</RouterLink>
+      <RouterLink v-if="hasDocuments" :to="{ query: { tab: 'documents' } }" :aria-current="tab === 'documents' ? 'page' : undefined">{{ def.containerPlace ? 'Documents and containers' : 'Documents' }}</RouterLink>
+      <RouterLink :to="{ query: { tab: 'costing' } }" :aria-current="tab === 'costing' ? 'page' : undefined">Costing</RouterLink>
+    </nav>
+
+    <CostingSheet v-if="tab === 'costing'" :job="job" :save="save" />
+    <JobDocuments v-else-if="tab === 'documents'" :job="job" :save="save" />
+    <template v-else>
+      <p class="muted">Changes save as you leave each box.<template v-if="job.bookingFile"> Filled from {{ job.bookingFile }}.</template></p>
+      <FieldGroups :job="job" :save="save" />
+    </template>
+  </template>
+</template>
