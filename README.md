@@ -12,8 +12,8 @@ PDFs are read in the browser and aren't sent anywhere. Supported so far: Sinokor
 CMA CGM / CNC waybills, arrival notices and invoices, Superb Logistics haulage invoices, JinkoSolar commercial invoices
 and packing lists, and Chinese Form E. Scans have no text to read.
 
-**Jobs are saved in the browser you use.** Other people and devices don't see them, and clearing the
-browser's site data deletes them. Sharing needs a database and a login, which aren't built yet.
+**Jobs are saved in the browser you use until you connect a shared database.** Until then, other people and
+devices don't see them, and clearing the browser's site data deletes them. See "Shared database and login".
 
 **Never commit real bookings or invoices.** The tests use made-up documents.
 
@@ -33,7 +33,38 @@ Needs Node.js 22 or later.
 - `src/lib/documents.ts`: reads bookings and invoices, and matches charges to codes. Add other carriers here.
 - `src/lib/shippingDocs.ts`: reads BLs, arrival notices, trade documents and Form E, and matches them to jobs
 - `src/stores/jobs.ts`: the Pinia store. All changes go through it.
-- `src/lib/storage.ts`: loading and saving. This is the part to replace when adding a database.
+- `src/lib/storage.ts`: jobs kept in the browser
+- `src/lib/database.ts`: jobs kept in the shared database
+- `supabase/schema.sql`: the database's tables and access rules
+
+## Shared database and login
+
+Uses [Supabase](https://supabase.com). Once, for the project:
+
+1. Create a project. Choose the Southeast Asia (Singapore) region.
+2. In the SQL Editor, paste all of `supabase/schema.sql` and run it.
+3. In the Authentication settings, turn off "Allow new users to sign up".
+4. Put the project URL and the publishable key (`sb_publishable_…`) in `src/config.ts`.
+   Never put the secret key or the database password in this repository.
+
+For each person:
+
+1. In Authentication, under Users, add a user with their email and a first password, and confirm the email automatically.
+2. In the SQL Editor, put them on the staff list, with their own email and name:
+
+       insert into public.staff (user_id, name)
+       select id, 'Their name' from auth.users where email = 'person@example.com';
+
+They can change the password on the Account page. To remove someone, delete their user in Authentication.
+If someone forgets their password, delete their user and add it again. Their jobs stay.
+
+How it works:
+
+- Only people on the staff list can see or change anything. All of them can see and change every job.
+- Other people's changes appear within about 30 seconds. If two people change the same job, both changes are kept;
+  if they change the same box, the last one wins.
+- Deleted jobs are kept in the table `private.deleted_jobs`, which only the project owner can see.
+- The free plan has no automatic backups. Use a paid plan before relying on this for real work.
 
 ## Deploy with Cloudflare
 
