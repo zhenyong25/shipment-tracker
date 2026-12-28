@@ -6,6 +6,7 @@ import BrandMark from './components/BrandMark.vue'
 import FileViewer from './components/FileViewer.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import QuickSearch from './components/QuickSearch.vue'
+import DropAnywhere from './components/DropAnywhere.vue'
 import SharedGate from './components/SharedGate.vue'
 import { isShared } from './config'
 import { initials } from './lib/initials'
@@ -54,5 +55,6 @@ const immersive = computed(() => signedOut.value || (inside.value && !!route.met
   <div v-if="store.problem" class="toast" role="alert"><TriangleAlert /><span>{{ store.problem }}</span><button type="button" class="icon-btn" aria-label="Close" @click="store.problem = ''"><X /></button></div>
   <FileViewer v-if="inside" />
   <QuickSearch v-if="inside" />
+  <DropAnywhere v-if="inside" />
   <ConfirmDialog />
 </template>

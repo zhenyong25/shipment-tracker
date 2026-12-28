@@ -3,6 +3,7 @@
 Tracks freight forwarding jobs from quotation to billing. Built with Vue 3, Pinia, Vue Router, TypeScript and Vite.
 
 - Upload a booking confirmation, BL, arrival notice, commercial invoice, packing list or Form E (PDF) to fill in the job sheet
+- Drop PDFs, or an email saved as `.eml`, on any page
 - Add all the documents of a shipment at once; each one is matched to its job and compared with it
 - Upload a shipping line or haulier invoice (PDF) to fill in the costing sheet
 - Enter scanned invoices by hand, against the same charge codes

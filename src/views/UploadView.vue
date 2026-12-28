@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ArrowRight, Calculator, Check, ClipboardList, CloudUpload, FileText, FolderOpen, LoaderCircle, Minus, Paperclip, Plus, ReceiptText } from '@lucide/vue'
-import { computed, nextTick, ref, shallowReactive } from 'vue'
+import { computed, nextTick, ref, shallowReactive, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import CheckDocument from '../components/CheckDocument.vue'
 import PdfView from '../components/PdfView.vue'
 import { parseDocument, type ParsedDoc } from '../lib/documents'
+import { dropped, unpackEmails } from '../lib/dropped'
 import { FILE_GROUPS, FILE_KINDS, MAX_MB, pdfProblem, type FileGroup, type FileKind } from '../lib/files'
 import { readPdf } from '../lib/pdf'
 import type { ShippingDocType } from '../lib/shippingDocs'
@@ -29,7 +30,6 @@ const jobId = computed(() => (route.query.job ? String(route.query.job) : undefi
 const forJob = computed(() => (jobId.value ? store.byId(jobId.value) : undefined))
 
 const busy = ref(false)
-const dragging = ref(false)
 const failed = ref<string[]>([])
 const items = ref<Item[]>([])
 const currentId = ref(-1)
@@ -68,7 +68,9 @@ async function open(chosen: File[]) {
   busy.value = true
   failed.value = []
   const read: Item[] = []
-  for (const file of chosen) {
+  const { files, problems } = await unpackEmails(chosen)
+  failed.value.push(...problems)
+  for (const file of files) {
     const bad = await pdfProblem(file)
     if (bad) {
       failed.value.push(`${file.name}: ${bad}`)
@@ -90,14 +92,17 @@ async function open(chosen: File[]) {
   }
   busy.value = false
 }
+/** Files dropped on this or any other page. Those dropped while others are being read wait for their turn. */
+watch([dropped, busy], () => {
+  if (busy.value || !dropped.value.length) return
+  const files = dropped.value
+  dropped.value = []
+  open(files)
+}, { immediate: true })
 function choose(e: Event) {
   const input = e.target as HTMLInputElement
   open([...(input.files ?? [])])
   input.value = '' // Lets the same file be chosen again.
-}
-function drop(e: DragEvent) {
-  dragging.value = false
-  open([...(e.dataTransfer?.files ?? [])])
 }
 function show(id: number) {
   currentId.value = id
@@ -135,11 +140,11 @@ const itemName = (i: Item) => (i.refNo || i.doc ? `${FILE_KINDS[i.kind].label} $
   <p v-for="f in failed" :key="f" class="error gap" role="alert">{{ f }}</p>
 
   <template v-if="stage === 1">
-    <label class="drop" :class="{ over: dragging }" @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="drop">
+    <label class="drop">
       <span class="tile big"><component :is="busy ? LoaderCircle : CloudUpload" :class="{ spin: busy }" /></span>
       <strong>{{ busy ? 'Reading…' : 'Choose PDFs or drop them here' }}</strong>
-      <span>Add everything for a shipment at once. PDF only, up to {{ MAX_MB }} MB each.</span>
-      <input type="file" accept="application/pdf,.pdf" multiple class="file" :disabled="busy" @change="choose" />
+      <span>Add everything for a shipment at once. PDFs up to {{ MAX_MB }} MB each, or emails saved as .eml. You can also drop files on any other page.</span>
+      <input type="file" accept="application/pdf,.pdf,.eml" multiple class="file" :disabled="busy" @change="choose" />
     </label>
     <h2 class="lanes-title">What happens to each file</h2>
     <ul class="lanes">
@@ -166,7 +171,7 @@ const itemName = (i: Item) => (i.refNo || i.doc ? `${FILE_KINDS[i.kind].label} $
           </li>
         </ul>
       </template>
-      <label class="btn small more"><component :is="busy ? LoaderCircle : Plus" :class="{ spin: busy }" />Add files<input type="file" accept="application/pdf,.pdf" multiple class="file" :disabled="busy" @change="choose" /></label>
+      <label class="btn small more"><component :is="busy ? LoaderCircle : Plus" :class="{ spin: busy }" />Add files<input type="file" accept="application/pdf,.pdf,.eml" multiple class="file" :disabled="busy" @change="choose" /></label>
     </aside>
     <section class="preview" aria-label="The PDF"><PdfView :file="current.file"><span class="pdf-name">{{ current.file.name }}</span></PdfView></section>
     <section class="details">

@@ -175,7 +175,7 @@ small { display: block; font-size: .875rem; font-weight: 400; color: var(--muted
 .btn:disabled { opacity: .55; cursor: not-allowed; }
 
 .drop { position: relative; justify-items: center; text-align: center; border: 2px dashed var(--field); border-radius: 18px; background: var(--surface); padding: 40px 28px; margin: 16px 0; gap: 8px; cursor: pointer; transition: border-color .15s, background .15s; }
-.drop:hover, .drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--stage-bg) 45%, var(--surface)); }
+.drop:hover { border-color: var(--accent); background: color-mix(in srgb, var(--stage-bg) 45%, var(--surface)); }
 .drop:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .drop strong { font-size: 1.1875rem; margin-top: 6px; }
 .drop > span:not(.tile) { font-weight: 400; color: var(--muted); max-width: 720px; }
@@ -541,6 +541,11 @@ main.wrap:has(.desk) { max-width: 1760px; }
 .money-list thead button:hover .off { visibility: visible; opacity: .5; }
 .unknown { color: var(--muted); }
 .phone-sort { display: none; }
+
+.drop-over { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24px; background: rgb(3 12 20 / .55); backdrop-filter: blur(4px); pointer-events: none; }
+.drop-over > div { display: grid; justify-items: center; gap: 8px; width: min(560px, 100%); padding: 48px 32px; text-align: center; color: var(--text); background: var(--surface); border: 3px dashed var(--accent); border-radius: 24px; }
+.drop-over strong { font-size: 1.375rem; }
+.drop-over span:not(.tile) { color: var(--muted); }
 
 /* Today, free time and finding jobs */
 .today-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
