@@ -1,3 +1,4 @@
+import { permitProblems } from './customs'
 import { freeText, hasFreeTime, urgentContainers } from './freeTime'
 import { nextStep, toDateString, type Job } from './job'
 import { isImport, JOB_TYPES } from './jobTypes'
@@ -9,6 +10,8 @@ export interface Task {
   /** late: past its time. soon: needs doing now. info: good to know. */
   tone: 'late' | 'soon' | 'info'
   text: string
+  /** The tab of the job page where it is dealt with. */
+  tab?: string
   /** The smaller, the more urgent. */
   days: number
   /** What one click does, and how to take it back. */
@@ -25,6 +28,8 @@ const DEADLINES: { step: string; name: string; by: (j: Job) => string | undefine
   { step: 'im_k1', name: 'K1', by: (j) => j.fields.etaPod, lead: 3 },
   { step: 'im_transport', name: 'Transport', by: (j) => j.fields.etaPod, lead: 1 },
 ]
+/** How long before the ETA or ETD a missing permit shows up. */
+const PERMIT_DAYS = 14
 export const ARRIVING_DAYS = 7
 const inDays = (n: number) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`)
 
@@ -62,6 +67,12 @@ function tasksOf(job: Job, now: Date): Task[] {
         text: left < 0 ? `${name} is ${-left} ${left === -1 ? 'day' : 'days'} late` : `${name} is due ${inDays(left)}`,
         action: tickAction(step, `${name} done`, `${name} is done for ${job.jobNo}.`),
       })
+    }
+    const travels = isImport(job.type) ? job.fields.etaPod : job.fields.etdPol
+    const permits = travels && -daysSince(travels, now) <= PERMIT_DAYS ? permitProblems(job) : []
+    if (permits.length) {
+      const days = -daysSince(travels!, now)
+      tasks.push({ kind: 'late', tone: days < 0 ? 'late' : 'soon', days, tab: 'customs', text: permits.length === 1 ? permits[0]! : `${permits.length} permits are missing or run out` })
     }
     const left = isImport(job.type) && job.fields.etaPod ? -daysSince(job.fields.etaPod, now) : -1
     if (left >= 0 && left <= ARRIVING_DAYS) {

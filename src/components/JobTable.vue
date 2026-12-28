@@ -6,6 +6,7 @@ import { isImport, JOB_TYPES } from '../lib/jobTypes'
 import PlaceName from './PlaceName.vue'
 import FreeBadge from './FreeBadge.vue'
 import { urgentContainers } from '../lib/freeTime'
+import { permitProblems } from '../lib/customs'
 import { hasVoyage, isAir } from '../lib/voyage'
 
 /** With `picking`, each job has a box to tick. */
@@ -31,6 +32,7 @@ const done = (j: Job) => JOB_TYPES[j.type].steps.filter((s) => j.steps[s.id]).le
         <td class="next-cell"><span class="badges">
           <span class="badge" :class="{ done: j.completed }"><component :is="stepIcon(nextStep(j)!.id)" v-if="!j.completed && nextStep(j)" /><Check v-else-if="j.completed || JOB_TYPES[j.type].steps.length" /><CircleDot v-else />{{ progressLabel(j) }}</span>
           <span v-if="dueLabel(j)" class="badge late"><TriangleAlert />{{ dueLabel(j) }}</span>
+          <span v-if="!j.completed && permitProblems(j).length" class="badge late"><TriangleAlert />Permit missing</span>
           <FreeBadge v-for="f in urgentContainers(j).sort((a, b) => a.left - b.left).slice(0, 1)" :key="f.index" :time="f" />
         </span>
           <span v-if="JOB_TYPES[j.type].steps.length" class="mini" :class="kind(j)" role="img" :aria-label="`${done(j)} of ${JOB_TYPES[j.type].steps.length} steps done`"><i :style="{ width: `${(done(j) / JOB_TYPES[j.type].steps.length) * 100}%` }"></i></span>

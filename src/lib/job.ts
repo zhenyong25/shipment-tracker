@@ -1,4 +1,5 @@
 import type { CargoLine, PerUnit } from './cargo'
+import type { Customs } from './customs'
 import { CHARGES, chargeOf } from './charges'
 import type { StoredFile } from './files'
 import type { Share } from './tracking'
@@ -48,6 +49,7 @@ export interface Job {
   containers: Container[]
   /** The packing list, when it has been entered. */
   cargo?: CargoLine[]
+  customs?: Customs
   /** Step or document id, and its date: that of the document behind it, or else the day it was ticked. */
   steps: Record<string, string>
   docs: Record<string, string>

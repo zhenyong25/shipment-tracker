@@ -134,10 +134,11 @@ export const files: FileStore = isShared ? sharedFiles : localFiles
 /** Always opened as a PDF, whatever the storage says it is. */
 export const asPdf = (file: Blob) => new Blob([file], { type: PDF })
 
-export function saveToDevice(file: Blob, name: string) {
+export const saveToDevice = (file: Blob, name: string) => download(asPdf(file), /\.pdf$/i.test(name) ? name : `${name}.pdf`)
+export function download(file: Blob, name: string) {
   const link = document.createElement('a')
-  link.href = URL.createObjectURL(asPdf(file))
-  link.download = /\.pdf$/i.test(name) ? name : `${name}.pdf`
+  link.href = URL.createObjectURL(file)
+  link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
 }
