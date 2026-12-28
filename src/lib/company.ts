@@ -1,10 +1,16 @@
 import { ref } from 'vue'
 import { isShared } from '../config'
 import { explain } from './database'
+import type { SstRates } from './sst'
 import { supabase } from './supabase'
 
 /** What is printed on the documents we send. Typed in the app, because this code is public. */
-export interface Company { name: string; details: string; payment: string }
+export interface Company {
+  name: string; details: string; payment: string
+  /** Service tax registration. Without it no SST is charged. */
+  sstNo?: string
+  sstRates?: SstRates
+}
 const KEY = 'shipment-tracker:letterhead'
 const EMPTY: Company = { name: 'RAF International Forwarding (M) Sdn Bhd', details: '', payment: '' }
 
@@ -29,7 +35,10 @@ export async function loadCompany() {
   company.value = data ? { ...EMPTY, ...(data.data as Partial<Company>) } : local()
 }
 
-export async function saveCompany(next: Company) {
+/** Changes only what is given. Someone else may have changed the rest. */
+export async function saveCompany(change: Partial<Company>) {
+  await loadCompany()
+  const next = { ...company.value, ...change }
   if (isShared) {
     const { error } = await supabase().from('settings').upsert({ id: 'company', data: next })
     if (error && !missing(error.code)) throw explain(error)

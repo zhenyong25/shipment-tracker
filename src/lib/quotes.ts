@@ -145,7 +145,7 @@ export function quoteDraft(q: Quote): Draft {
   const { c20, c40, packages, weight, cbm } = q.cargo
   const chargeable = q.type.startsWith('air') ? withChargeable({ weight, cbm }).chargeable : undefined
   return {
-    kind: 'quotation', number: q.no, date: q.date, to: q.customer, containers: [], sst: '', notes: q.notes ?? '',
+    kind: 'quotation', number: q.no, date: q.date, to: q.customer, containers: [], notes: q.notes ?? '',
     rows: [
       row('Service', JOB_TYPES[q.type].label), row('Valid until', q.validUntil ? formatDate(q.validUntil) : ''), row('From', q.pol), row('To', q.pod), row('Carrier', q.carrier), row('Transit time', q.transit), row('Goods', q.description),
       row('Containers', [c20 && `${c20} x 20'`, c40 && `${c40} x 40'`].filter(Boolean).join(', ')), row('Packages', packages ? count(packages) : ''), row('Gross weight', weight ? `${count(weight)} kg` : ''), row('Volume', cbm ? `${count(cbm)} CBM` : ''), row('Chargeable weight', chargeable ? `${count(chargeable)} kg` : ''),

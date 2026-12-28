@@ -4,6 +4,7 @@ import { freeFrom, freeTimes, hasFreeTime } from './freeTime'
 import { customer, formatDate, money, round2, sum, toDateString, type Job } from './job'
 import { isImport } from './jobTypes'
 import { billStep } from './money'
+import { findCharge, sstTotal, usualRate, type SstRates } from './sst'
 import { hasVoyage, isAir } from './voyage'
 
 /** The documents the app can write for a job. */
@@ -15,7 +16,7 @@ export const OUTGOING: Record<OutgoingKind, { label: string; title: string; file
 }
 export const outgoingFor = (j: Job): OutgoingKind[] => [...(hasVoyage(j) ? [isImport(j.type) ? 'arrival' as const : 'si' as const] : []), 'invoice']
 
-export interface Line { text: string; amount: number }
+export interface Line { text: string; amount: number; /** SST in percent. */ rate?: number; chargeId?: string }
 export interface Draft {
   /** Quotations come before there is a job. */
   kind: OutgoingKind | 'quotation'
@@ -27,7 +28,6 @@ export interface Draft {
   containers: { no: string; seal: string }[]
   /** What an invoice charges, in MYR. */
   lines: Line[]
-  sst: number | ''
   notes: string
 }
 
@@ -36,10 +36,19 @@ export function invoiceLines(j: Job): Line[] {
   return CHARGES[j.type].flatMap((c) => {
     const { amount, amountUsd } = j.charges[c.id] ?? {}
     return [
-      ...(amount ? [{ text: c.label, amount: round2(amount) }] : []),
-      ...(amountUsd && j.fxRate ? [{ text: `${c.label} (USD ${money(amountUsd)} x ${j.fxRate})`, amount: round2(amountUsd * j.fxRate) }] : []),
+      ...(amount ? [{ text: c.label, amount: round2(amount), chargeId: c.id }] : []),
+      ...(amountUsd && j.fxRate ? [{ text: `${c.label} (USD ${money(amountUsd)} x ${j.fxRate})`, amount: round2(amountUsd * j.fxRate), chargeId: c.id }] : []),
     ]
   })
+}
+/** Fills in the SST of each charge. Without an SST number the company can't charge it. */
+export function rateLines(lines: Line[], company: { sstNo?: string; sstRates?: SstRates }) {
+  for (const l of lines) {
+    const charge = findCharge(l.chargeId)
+    const rate = company.sstNo?.trim() && charge ? usualRate(charge, company.sstRates) : 0
+    if (rate === undefined) delete l.rate
+    else l.rate = rate
+  }
 }
 /** Why this document can't be made yet, or empty. */
 export function blocker(kind: OutgoingKind, j: Job): string {
@@ -47,7 +56,7 @@ export function blocker(kind: OutgoingKind, j: Job): string {
   if (!j.fxRate && Object.values(j.charges).some((c) => c.amountUsd)) return 'This job has selling prices in USD, but no USD rate.'
   return invoiceLines(j).length ? '' : 'This job has no selling prices yet.'
 }
-export const draftTotal = (d: Draft) => round2(sum(d.lines.map((l) => l.amount)) + (d.sst || 0))
+export const draftTotal = (d: Draft) => round2(sum(d.lines.map((l) => l.amount)) + sstTotal(d.lines))
 
 export function draft(kind: OutgoingKind, j: Job, now = new Date()): Draft {
   const f = (id: string) => j.fields[id] ?? ''
@@ -56,7 +65,7 @@ export function draft(kind: OutgoingKind, j: Job, now = new Date()): Draft {
   const [bl, house] = isAir(j) ? ['MAWB no', 'HAWB no'] : ['MBL no', 'HBL no']
   const voyage = [row(isAir(j) ? 'Flight' : 'Vessel / voyage', f('vessel')), row('From', f('pol')), row('To', f('pod')), row('ETD', date('etdPol')), row('ETA', date('etaPod'))]
   const cargo = [row('Description', f('description')), row('Volume', f('volume')), row('Packages', f('packages')), row('Gross weight', f('weight')), row('Measurement', f('measurement'))]
-  const base = { kind, date: toDateString(now), containers: j.containers.filter((c) => c.no).map((c) => ({ no: c.no, seal: c.seal ?? '' })), lines: [], sst: '' as const }
+  const base = { kind, date: toDateString(now), containers: j.containers.filter((c) => c.no).map((c) => ({ no: c.no, seal: c.seal ?? '' })), lines: [] }
   if (kind === 'arrival') {
     const last = hasFreeTime(j) && freeTimes(j, now)[0]?.last
     return {

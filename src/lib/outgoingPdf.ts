@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf'
 import { logoUrl } from './brand'
 import type { Company } from './company'
 import { formatDate, money, sum } from './job'
+import { sstByRate, sstOn } from './sst'
 import { draftTotal, OUTGOING, tidy, type Draft } from './outgoing'
 
 const LEFT = 18
@@ -45,6 +46,7 @@ export async function writePdf(d: Draft, company: Company): Promise<Blob> {
   paragraph(company.name, x)
   font(8.5, false, GREY)
   if (company.details) paragraph(company.details, x)
+  if (d.kind === 'invoice' && company.sstNo) paragraph(`SST registration no: ${company.sstNo}`, x)
   y = Math.max(y, 30) + 2
   rule()
   y += 11
@@ -102,8 +104,12 @@ export async function writePdf(d: Draft, company: Company): Promise<Blob> {
   if (d.lines.length) {
     y += 3
     tableRow('Charge', 'Amount (RM)', true)
-    for (const l of d.lines) tableRow(l.text, money(l.amount))
-    if (d.sst) { tableRow('Subtotal', money(sum(d.lines.map((l) => l.amount)))); tableRow('SST', money(d.sst)) }
+    const taxes = sstByRate(d.lines)
+    for (const l of d.lines) tableRow(l.text + (taxes.length && l.rate ? `\nSST ${l.rate}%: RM ${money(sstOn(l))}` : ''), money(l.amount))
+    if (taxes.length) {
+      tableRow('Total without SST', money(sum(d.lines.map((l) => l.amount))))
+      for (const t of taxes) tableRow(`SST ${t.rate}% on RM ${money(t.amount)}`, money(t.tax))
+    }
     tableRow('Total', `RM ${money(draftTotal(d))}`, true)
   }
   if (d.notes.trim()) { y += 7; font(10); paragraph(d.notes) }

@@ -5,6 +5,7 @@ import { explain } from './database'
 import { FILE_KINDS, type StoredFile } from './files'
 import { formatDate, money, type ChargeEntry, type Container, type ReceivedDoc, type SupplierInvoice } from './job'
 import { fieldLabel, JOB_TYPES, type JobType } from './jobTypes'
+import { findCharge, type SstRates } from './sst'
 import type { Live } from './live'
 import type { Bill, Receipt } from './customers'
 import type { PriceLine, Quote } from './quotes'
@@ -43,7 +44,7 @@ export async function fetchHistory(only: { jobId?: string; userId?: string; jobN
 const NAMES: Record<string, string> = {
   jobNo: 'Job number', type: 'Kind of job', fxRate: 'USD rate', freeDays: 'Free days', dischargedOn: 'Discharged on', bookingFile: 'Booking file', bookingDate: 'Booking date',
   quoteNo: 'Made from quotation',
-  name: 'Name', details: 'Address and contact', payment: 'Payment details',
+  name: 'Name', details: 'Address and contact', payment: 'Payment details', sstNo: 'SST registration number',
 }
 const PRICES: Record<keyof Amounts, string> = { planned: 'planned cost', cost: 'cost', amount: 'selling price', costUsd: 'cost in USD', amountUsd: 'selling price in USD' }
 const CONTAINER: Record<string, string> = { seal: 'seal', size: 'size', delivery: 'delivery', advise: 'advise', place: 'place', returned: 'returned empty' }
@@ -123,6 +124,10 @@ function words({ path: [group = '', key = ''], from, to }: Difference, type: Job
       if (!a || a.id !== b.id) return [{ mark: 'add', text: 'Started live tracking', detail: b.number }]
       const news = [b.eta !== a.eta && b.eta && `ETA ${show(b.eta)}`, b.etd !== a.etd && b.etd && `ETD ${show(b.etd)}`, JSON.stringify(a.last) !== JSON.stringify(b.last) && b.last && `${b.last.text} on ${show(b.last.on)}`].filter(Boolean)
       return [{ mark: 'edit', text: 'Live tracking brought news from the carrier', detail: news.join(', ') || undefined }]
+    }
+    case 'sstRates': {
+      const [a, b] = [from ?? {}, to ?? {}] as SstRates[]
+      return Object.keys({ ...a, ...b }).filter((k) => a[k] !== b[k]).map((k) => edit(`SST on ${findCharge(k)?.label ?? 'a charge'}`, a[k], b[k], (v) => (v === undefined ? 'as usual' : v ? `${v}%` : 'none')))
     }
     case 'receipts': {
       const { gone, added, both } = pairs<Receipt>(from, to, (x) => x.id)

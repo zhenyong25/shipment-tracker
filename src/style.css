@@ -868,3 +868,6 @@ a.badge { text-decoration: none; } .panel > .head h2 { overflow-wrap: anywhere; 
 /* Live tracking */
 .live-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px 20px; margin: 4px 0 12px; } .live-facts dt { color: var(--muted); font-size: .875rem; } .live-facts dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; } .live-facts small { font-weight: 400; }
 .live .row { flex-wrap: wrap; align-items: end; } .live-pick { display: grid; gap: 6px; min-width: 0; } .live-pick select { max-width: 100%; }
+
+/* SST */
+.sst-pick { width: auto; min-width: 120px; padding: 7px 10px; } .sst-pick.loss { border-color: var(--late); }

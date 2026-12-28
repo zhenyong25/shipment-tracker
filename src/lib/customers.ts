@@ -1,10 +1,11 @@
 import { customer, money, round2, sum, toDateString, totals, type Job } from './job'
+import type { Draft } from './outgoing'
 import { billStep, daysSince, isBilled, plain } from './money'
 
 /** What we know of a customer beyond their jobs. Matched by name, however it is written. */
 export interface Customer { id: string; name: string; contact?: string; email?: string; phone?: string; address?: string; notes?: string; /** The most they may owe, in RM. */ limit?: number; termDays?: number; createdBy?: string; updatedBy?: string }
 /** What a customer was charged, as on the invoice made here. With SST. */
-export interface Bill { no: string; date: string; amount: number }
+export interface Bill { no: string; date: string; amount: number; /** How much of it is SST. */ sst?: number; /** The invoice as it was printed. */ draft?: Draft }
 /** Money that came in for a job. */
 export interface Receipt { id: string; date: string; amount: number; ref?: string }
 
