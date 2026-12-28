@@ -44,6 +44,8 @@ export interface StoredFile {
   /** SHA-256 of the contents, so that the same PDF isn't stored twice in a job. */
   hash: string
   date: string
+  /** Who uploaded it. The database fills this in. Missing on PDFs from before it did. */
+  by?: string
 }
 
 export const MAX_MB = 20

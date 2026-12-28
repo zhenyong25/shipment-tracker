@@ -25,7 +25,10 @@ export const router = createRouter({
     { path: '/upload', component: UploadView, meta: { title: 'Upload documents' } },
     { path: '/documents', component: DocumentsView, meta: { title: 'Documents' } },
     { path: '/money', component: MoneyView, meta: { title: 'Money' } },
-    ...(isShared ? [{ path: '/account', component: AccountView, meta: { title: 'Account' } }] : []),
+    ...(isShared ? [
+      { path: '/account', component: AccountView, meta: { title: 'Account' } },
+      { path: '/history', component: () => import('./views/HistoryView.vue'), meta: { title: 'History' } },
+    ] : []),
     { path: '/track/:token', component: () => import('./views/TrackView.vue'), props: true, meta: { title: 'Your shipment', open: true } },
     { path: '/:path(.*)*', component: NotFoundView, meta: { title: 'Page not found' } },
   ],

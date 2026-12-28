@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ArrowRight, Calculator, Check, CircleCheckBig, ClipboardList, FilePen, FolderOpen, Link2, RotateCcw, Trash2, TriangleAlert } from '@lucide/vue'
+import { ArrowRight, Calculator, Check, CircleCheckBig, ClipboardList, FileClock, FilePen, FolderOpen, Link2, RotateCcw, Trash2, TriangleAlert } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NotFoundView from './NotFoundView.vue'
 import CostingSheet from '../components/CostingSheet.vue'
 import FieldGroups from '../components/FieldGroups.vue'
 import MoneyStrip from '../components/MoneyStrip.vue'
+import HistoryList from '../components/HistoryList.vue'
 import JobDocuments from '../components/JobDocuments.vue'
 import { customer, documentDate, dueLabel, formatDate, nextStep, progressLabel, toDateString, type Job } from '../lib/job'
 import { isImport, JOB_TYPES } from '../lib/jobTypes'
@@ -13,6 +14,7 @@ import ShareDialog from '../components/ShareDialog.vue'
 import FreeBadge from '../components/FreeBadge.vue'
 import { urgentContainers } from '../lib/freeTime'
 import { OUTGOING, outgoingFor } from '../lib/outgoing'
+import { isShared } from '../config'
 import { ask } from '../lib/confirm'
 import { stepIcon, TYPE_ICONS } from '../lib/icons'
 import { hasVoyage } from '../lib/voyage'
@@ -27,7 +29,7 @@ const job = computed(() => store.byId(props.id))
 const sharing = ref(false)
 const urgent = computed(() => urgentContainers(job.value!).sort((a, b) => a.left - b.left)[0])
 const def = computed(() => JOB_TYPES[job.value!.type])
-const tab = computed(() => (['documents', 'costing'].includes(String(route.query.tab)) ? String(route.query.tab) : 'sheet'))
+const tab = computed(() => (['documents', 'costing', ...(isShared ? ['history'] : [])].includes(String(route.query.tab)) ? String(route.query.tab) : 'sheet'))
 
 async function save(change: (job: Job) => void) {
   const jobNo = job.value?.jobNo
@@ -47,7 +49,7 @@ function toggleStep(id: string) {
 }
 const setCompleted = (completed: boolean) => save((j) => (j.completed = completed))
 async function remove() {
-  if (!(await ask(`Delete job ${job.value!.jobNo}?`, "Its job sheet, PDF list and costing go too. This can't be undone.", 'Delete job'))) return
+  if (!(await ask(`Delete job ${job.value!.jobNo}?`, `Its job sheet, PDF list and costing go too. This can't be undone.${isShared ? ' The history keeps who deleted it.' : ''}`, 'Delete job'))) return
   try {
     await store.remove(props.id)
     router.push('/jobs')
@@ -66,6 +68,7 @@ async function remove() {
         <div>
         <h1>{{ job.jobNo }}</h1>
         <p class="muted">{{ def.label }} · {{ customer(job) || 'Customer not set' }} · {{ job.fields.pol || '?' }} <ArrowRight class="arrow" aria-label="to" /> {{ job.fields.pod || '?' }} · {{ isImport(job.type) ? `ETA ${formatDate(job.fields.etaPod)}` : `ETD ${formatDate(job.fields.etdPol)}` }}</p>
+        <p v-if="job.updatedBy" class="muted byline"><template v-if="job.createdBy">Created by {{ job.createdBy }} · </template>Last changed by {{ job.updatedBy }}, {{ formatDate(toDateString(new Date(job.updatedAt))) }}</p>
         <span class="badges">
           <span class="badge" :class="{ done: job.completed }">{{ job.completed || !def.steps.length ? progressLabel(job) : `Next: ${progressLabel(job)}` }}</span>
           <span v-if="dueLabel(job)" class="badge late"><TriangleAlert />{{ dueLabel(job) }}</span>
@@ -99,10 +102,12 @@ async function remove() {
       <RouterLink :to="{ query: {} }" :aria-current="tab === 'sheet' ? 'page' : undefined"><ClipboardList />Job sheet</RouterLink>
       <RouterLink :to="{ query: { tab: 'documents' } }" :aria-current="tab === 'documents' ? 'page' : undefined"><FolderOpen />{{ def.containerPlace ? 'Documents and containers' : 'Documents' }}</RouterLink>
       <RouterLink :to="{ query: { tab: 'costing' } }" :aria-current="tab === 'costing' ? 'page' : undefined"><Calculator />Costing</RouterLink>
+      <RouterLink v-if="isShared" :to="{ query: { tab: 'history' } }" :aria-current="tab === 'history' ? 'page' : undefined"><FileClock />History</RouterLink>
     </nav>
 
     <CostingSheet v-if="tab === 'costing'" :job="job" :save="save" />
     <JobDocuments v-else-if="tab === 'documents'" :job="job" :save="save" />
+    <HistoryList v-else-if="tab === 'history'" :job-id="job.id" :version="store.pending.length ? undefined : job.updatedAt" />
     <template v-else>
       <p class="muted">Changes save as you leave each box.<template v-if="job.bookingFile"> Filled from {{ job.bookingFile }}.</template></p>
       <FieldGroups :job="job" :save="save" />

@@ -15,7 +15,7 @@ const all = computed(() => store.sorted.flatMap((job) => (job.files ?? []).map((
 const found = computed(() => {
   const q = search.value.trim().toLowerCase()
   return all.value.filter(({ job, file }) =>
-    [job.jobNo, customer(job), job.fields.mblNo, job.fields.bookingNo, file.name, file.refNo, FILE_KINDS[file.kind].label].some((v) => v?.toLowerCase().includes(q)))
+    [job.jobNo, customer(job), file.by, job.fields.mblNo, job.fields.bookingNo, file.name, file.refNo, FILE_KINDS[file.kind].label].some((v) => v?.toLowerCase().includes(q)))
 })
 const shown = computed(() => found.value.filter(({ file }) => !group.value || FILE_KINDS[file.kind].group === group.value))
 const groups = computed(() => [
@@ -28,7 +28,7 @@ const groups = computed(() => [
   <div class="head"><div><h1>Documents</h1><p class="muted">Every PDF that has been saved, from all jobs.</p></div><RouterLink to="/upload" class="btn"><CloudUpload />Upload</RouterLink></div>
   <div v-if="!all.length" class="empty"><span class="tile big"><FolderOpen /></span><h2>No PDFs yet</h2><p>PDFs you upload are kept here, so you can view or download them later.</p><RouterLink to="/upload" class="btn primary"><CloudUpload />Upload documents</RouterLink></div>
   <template v-else>
-    <label>Search <span class="with-icon"><Search /><input v-model="search" type="search" placeholder="Job, customer, BL, invoice number or file name" /></span></label>
+    <label>Search <span class="with-icon"><Search /><input v-model="search" type="search" placeholder="Job, customer, BL, invoice number, file name or who uploaded it" /></span></label>
     <div class="chips" role="group" aria-label="Kind of document">
       <button v-for="g in groups" :key="g.id" type="button" :aria-pressed="group === g.id" @click="group = g.id">{{ g.label }} <span>{{ g.count }}</span></button>
     </div>

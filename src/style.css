@@ -576,6 +576,20 @@ main.wrap:has(.desk) { max-width: 1760px; }
 .make-plain { margin: 4px 0 0; white-space: pre-line; }
 .make .save-bar { align-items: center; margin-top: 0; } .make .save-bar .did { flex: 1 0 100%; margin: 0; }
 
+/* Who did what */
+.byline { font-size: .875rem; }
+.trace { margin: 24px 0 0; } .trace h2 { font-size: 1rem; margin: 0 0 10px; }
+.trace ol, .trace ul { list-style: none; margin: 0; padding: 0; }
+.trace ol { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.trace ol > li { display: flex; gap: 14px; padding: 14px 18px; } .trace ol > li + li { border-top: 1px solid var(--line); }
+.trace ol > li > div { min-width: 0; flex: 1; } .trace .avatar { width: 36px; height: 36px; font-size: .8125rem; }
+.trace p { margin: 0; padding-top: 5px; } .trace time { color: var(--muted); font-size: .875rem; margin-left: 6px; }
+.trace .gone p { color: var(--late); }
+.trace ul { display: grid; gap: 7px; margin-top: 9px; } .trace ul li { display: flex; gap: 9px; font-size: .9375rem; overflow-wrap: anywhere; }
+.trace ul .lucide { flex: none; width: 16px; height: 16px; margin-top: 3px; color: var(--muted); } .trace ul small { display: inline; margin-left: 8px; font-size: .9375rem; color: var(--muted); }
+.trace ul .mark-delete .lucide { color: var(--late); } .trace ul .mark-done .lucide { color: var(--done); } .trace ul :is(.mark-upload, .mark-share, .mark-add) .lucide { color: var(--accent); }
+.trace .link { margin-top: 9px; color: var(--accent); }
+
 /* The tracking link */
 .share { width: min(560px, calc(100vw - 24px)); }
 .share-link { display: flex; gap: 8px; margin: 12px 0 8px; }

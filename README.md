@@ -38,6 +38,7 @@ Needs Node.js 22 or later.
 
 - `src/lib/jobTypes.ts`: the job types, with their job sheet fields, steps and checklists
 - `src/lib/charges.ts`: the charge codes of each costing sheet
+- `src/lib/history.ts`: puts the history into words. `private.changes` in `supabase/schema.sql` works out the differences.
 - `src/lib/outgoing.ts`: what goes on the documents we send. `outgoingPdf.ts` lays them out.
 - `src/lib/today.ts`: what shows up on the Today page, and when
 - `src/lib/freeTime.ts`: the countdown to demurrage and detention
@@ -82,6 +83,8 @@ How it works:
   the route, dates, containers, progress and chosen documents, and the letterhead without the bank details. If you change it, change `src/lib/tracking.ts` too.
 - Uploaded PDFs are kept in the private storage bucket `documents`, up to 20 MB each. Only staff who are signed in can open them, except documents shared through a tracking link, for 60 days.
   Deleting a job doesn't delete its PDFs, so the project owner can still find them in the Supabase dashboard.
+- The database writes down who added, changed or deleted something in the table `history`, with the old and new values. The app shows it on each job and on the History page.
+  Staff can read it but not change it. Signing in, and viewing or downloading a PDF, are not written down.
 - Deleted jobs are kept in the table `private.deleted_jobs`, which only the project owner can see.
 - The free plan has no automatic backups. Use a paid plan before relying on this for real work.
 
