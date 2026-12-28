@@ -47,7 +47,7 @@ const greeting = computed(() => {
   return session?.name ? `${part}, ${session.name.split(' ')[0]}` : part
 })
 const dayName = (d: Date, i: number) => (i === 0 ? 'Today' : d.toLocaleDateString('en-MY', { weekday: 'short' }))
-const link = ({ job }: TodayRow, { kind: k }: Task) => `/jobs/${job.id}${k === 'free' || k === 'arriving' ? '?tab=documents' : k === 'bill' ? '?tab=costing' : ''}`
+const link = ({ job }: TodayRow, { kind: k, tab }: Task) => `/jobs/${job.id}${tab ? `?tab=${tab}` : k === 'free' || k === 'arriving' ? '?tab=documents' : k === 'bill' ? '?tab=costing' : ''}`
 </script>
 
 <template>

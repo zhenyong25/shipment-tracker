@@ -1,5 +1,6 @@
 import { lineCbm, UNITS, type CargoLine, type PerUnit } from './cargo'
 import { CHARGES } from './charges'
+import { FORMS, type Customs, type Goods } from './customs'
 import { explain } from './database'
 import { FILE_KINDS, type StoredFile } from './files'
 import { formatDate, money, type ChargeEntry, type Container, type ReceivedDoc, type SupplierInvoice } from './job'
@@ -41,6 +42,13 @@ const NAMES: Record<string, string> = {
 }
 const PRICES: Record<keyof Amounts, string> = { planned: 'planned cost', cost: 'cost', amount: 'selling price', costUsd: 'cost in USD', amountUsd: 'selling price in USD' }
 const CONTAINER: Record<string, string> = { seal: 'seal', size: 'size', delivery: 'delivery', advise: 'advise', place: 'place', returned: 'returned empty' }
+
+const CUSTOMS: Record<Exclude<keyof Customs, 'goods'>, string> = {
+  form: 'form', station: 'station', declarationNo: 'declaration no', submittedOn: 'submitted on', releasedOn: 'released on', dutyPaidOn: 'duty paid on', receiptNo: 'receipt no', currency: 'currency', rate: 'exchange rate', basis: 'value includes', freight: 'freight', insurance: 'insurance',
+}
+const GOODS: Record<Exclude<keyof Goods, 'id'>, string> = {
+  description: 'description', hsCode: 'HS code', origin: 'origin', quantity: 'quantity', unit: 'unit', value: 'value', duty: 'duty %', excise: 'excise %', tax: 'sales tax %', permit: 'permit needed', agency: 'permit agency', permitNo: 'permit no', permitUntil: 'permit valid until',
+}
 
 function show(value: unknown): string {
   if (value === undefined || value === null || value === '') return 'empty'
@@ -110,6 +118,15 @@ function words({ path: [group = '', key = ''], from, to }: Difference, type: Job
         ...added.map((l): Line => ({ mark: 'add', text: 'Added cargo', detail: cargoText(l) })), ...gone.map((l): Line => ({ mark: 'delete', text: 'Removed cargo', detail: cargoText(l) })),
         ...both.filter(([a, b]) => JSON.stringify(a) !== JSON.stringify(b)).map(([a, b]) => edit('Cargo', a, b, (v) => cargoText(v as CargoLine))),
       ]
+    }
+    case 'customs': {
+      const [a, b] = [from, to] as (Customs | undefined)[]
+      if (!b) return [{ mark: 'delete', text: 'Removed the customs details' }]
+      const { gone, added, both } = pairs<Goods>(a?.goods, b.goods, (g) => g.id)
+      const name = (g: Goods) => g.description || 'goods without a description'
+      const head = Object.entries(CUSTOMS).filter(([k]) => (a?.[k as keyof Customs] ?? '') !== (b[k as keyof Customs] ?? '')).map(([k, label]) => edit(`Customs, ${label}`, a?.[k as keyof Customs], b[k as keyof Customs], (v) => FORMS[v as keyof typeof FORMS] ?? show(v)))
+      return [...head, ...added.map((g): Line => ({ mark: 'add', text: 'Added goods for customs', detail: name(g) })), ...gone.map((g): Line => ({ mark: 'delete', text: 'Removed goods from customs', detail: name(g) })),
+        ...both.flatMap(([x, y]) => Object.entries(GOODS).filter(([k]) => x[k as keyof Goods] !== y[k as keyof Goods]).map(([k, label]) => edit(`${name(y)}, ${label}`, x[k as keyof Goods], y[k as keyof Goods])))]
     }
     case 'received': {
       const { gone, added } = pairs<ReceivedDoc>(from, to, (d) => `${d.type} ${d.refNo}`)
