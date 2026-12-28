@@ -1,9 +1,10 @@
+import type { Customer } from './customers'
 import { explain } from './database'
 import type { Quote, Rate } from './quotes'
 import { supabase } from './supabase'
 
 /** What is kept beside the jobs, one row each. */
-export interface Records { quote: Quote; rate: Rate }
+export interface Records { quote: Quote; rate: Rate; customer: Customer }
 export type RecordKind = keyof Records
 export interface RecordRow<K extends RecordKind = RecordKind> { id: string; kind: K; version: number; data: Records[K] }
 

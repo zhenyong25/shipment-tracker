@@ -5,6 +5,7 @@ import { explain } from './database'
 import { FILE_KINDS, type StoredFile } from './files'
 import { formatDate, money, type ChargeEntry, type Container, type ReceivedDoc, type SupplierInvoice } from './job'
 import { fieldLabel, JOB_TYPES, type JobType } from './jobTypes'
+import type { Bill, Receipt } from './customers'
 import type { PriceLine, Quote } from './quotes'
 import type { RecordKind } from './records'
 import { SHIPPING_DOCS } from './shippingDocs'
@@ -115,6 +116,12 @@ function words({ path: [group = '', key = ''], from, to }: Difference, type: Job
         ...both.flatMap(([a, b]) => Object.entries(CONTAINER).filter(([k]) => (a[k as keyof Container] || '') !== (b[k as keyof Container] || '')).map(([k, name]) => edit(`Container ${b.no}, ${name}`, a[k as keyof Container] || undefined, b[k as keyof Container]))),
       ]
     }
+    case 'receipts': {
+      const { gone, added, both } = pairs<Receipt>(from, to, (x) => x.id)
+      const text = (x: Receipt) => `RM ${money(x.amount)} on ${show(x.date)}${x.ref ? `, ${x.ref}` : ''}`
+      return [...added.map((x): Line => ({ mark: 'add', text: 'Entered a payment from the customer', detail: text(x) })), ...gone.map((x): Line => ({ mark: 'delete', text: 'Removed a payment from the customer', detail: text(x) })), ...both.filter(([a, b]) => JSON.stringify(a) !== JSON.stringify(b)).map(([a, b]) => edit('Payment', a, b, (v) => text(v as Receipt)))]
+    }
+    case 'bill': return [edit('Billed', from, to, (v) => (v ? `RM ${money((v as Bill).amount)} on ${(v as Bill).no}, ${show((v as Bill).date)}` : 'empty'))]
     case 'cargo': {
       const { gone, added, both } = pairs<CargoLine>(from, to, (l) => l.id)
       return [
@@ -147,8 +154,9 @@ function words({ path: [group = '', key = ''], from, to }: Difference, type: Job
   }
 }
 
-const RECORDS: Record<RecordKind, string> = { quote: 'quotation', rate: 'carrier rate' }
+const RECORDS: Record<RecordKind, string> = { quote: 'quotation', rate: 'carrier rate', customer: 'customer' }
 const RECORD_NAMES: Record<string, string> = {
+  name: 'Name', contact: 'Contact person', email: 'Email', phone: 'Phone', address: 'Address', limit: 'Credit limit', termDays: 'Days to pay',
   no: 'Number', type: 'Kind of job', status: 'Status', date: 'Date', validFrom: 'Valid from', validUntil: 'Valid until', customer: 'Customer', pol: 'From', pod: 'To', carrier: 'Carrier', transit: 'Transit time', description: 'Goods', fxRate: 'USD rate', notes: 'Notes',
 }
 function recordWords({ path: [key = ''], from, to }: Difference, type: JobType): Line[] {

@@ -76,9 +76,13 @@ async function keep() {
     await files.put(entry.id, file)
     stored = entry.id
     const { date } = form
+    const total = draftTotal(form)
     await store.update(props.id, (j: Job) => {
       addFile(j, entry)
-      if (kind === 'invoice') j.fields.invoiceNo = entry.refNo
+      if (kind === 'invoice') {
+        j.fields.invoiceNo = entry.refNo
+        j.bill = { no: entry.refNo, date: date || today, amount: total }
+      }
       const step = def.step?.(j)
       if (step && JOB_TYPES[j.type].steps.some((s) => s.id === step)) j.steps[step] ??= date || today
     })

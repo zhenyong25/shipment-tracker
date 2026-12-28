@@ -8,6 +8,7 @@ import PlaceList from './PlaceList.vue'
 import PriceLines from './PriceLines.vue'
 import { CHARGES } from '../lib/charges'
 import { company } from '../lib/company'
+import { creditCheck } from '../lib/creditCheck'
 import { ask } from '../lib/confirm'
 import { saveToDevice } from '../lib/files'
 import { customer, formatDate, money } from '../lib/job'
@@ -56,6 +57,7 @@ async function keep(status?: QuoteStatus) {
 }
 async function toJob() {
   if (problem.value) return void (error.value = problem.value)
+  if (!job.value && !(await creditCheck(form.customer))) return
   const before = form.status
   form.status = 'accepted'
   if (changed.value && !(await save())) return void (form.status = before)

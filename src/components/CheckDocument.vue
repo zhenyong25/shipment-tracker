@@ -4,7 +4,8 @@ import { computed, ref } from 'vue'
 import { CHARGES } from '../lib/charges'
 import { suggestCharge, type ParsedDoc } from '../lib/documents'
 import { FILE_GROUPS, FILE_KINDS, files, sha256, type FileGroup, type FileKind, type StoredFile } from '../lib/files'
-import { customer, formatDate, money, sum, toDateString, type Job } from '../lib/job'
+import { customer, formatDate, money, newJob, sum, toDateString, type Job } from '../lib/job'
+import { creditCheck } from '../lib/creditCheck'
 import { fieldLabel, JOB_TYPE_IDS, JOB_TYPES, type JobType } from '../lib/jobTypes'
 import { matchShippingDoc, sameValue } from '../lib/shippingDocs'
 import { addFile, applyBooking, applyInvoice, applyShippingDoc, useJobStore } from '../stores/jobs'
@@ -79,6 +80,7 @@ const kindsIn = (group: FileGroup) => (Object.keys(FILE_KINDS) as FileKind[]).fi
 
 async function save() {
   if (saving.value) return
+  if (!targetJob.value && fill.value && doc && !(await creditCheck(customer({ ...newJob(newType.value, ''), fields: { ...doc.fields } })))) return
   saving.value = true
   error.value = ''
   let stored = ''

@@ -48,7 +48,7 @@ export function summary(rows: JobMoney[]): Summary {
 
 export type GroupBy = 'customer' | 'carrier' | 'lane'
 /** Companies are written in many ways: "ABC SDN. BHD." and "Abc Sdn Bhd" are the same one. */
-const plain = (s: string) => s.toUpperCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+export const plain = (s: string) => s.toUpperCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
 function groupName({ job, customer: name }: JobMoney, by: GroupBy): string {
   if (by === 'customer') return name || 'Customer not set'

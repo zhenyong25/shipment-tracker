@@ -1,4 +1,5 @@
 import type { CargoLine, PerUnit } from './cargo'
+import type { Bill, Receipt } from './customers'
 import type { Customs } from './customs'
 import { CHARGES, chargeOf } from './charges'
 import type { StoredFile } from './files'
@@ -63,6 +64,9 @@ export interface Job {
   /** The quotation it was made from. */
   quoteId?: string
   quoteNo?: string
+  /** Set when the customer's invoice is made here. */
+  bill?: Bill
+  receipts?: Receipt[]
   bookingFile?: string
   bookingDate?: string
   received?: ReceivedDoc[]
