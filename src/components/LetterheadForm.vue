@@ -22,7 +22,8 @@ async function save() {
   busy.value = true
   error.value = ''
   try {
-    await saveCompany({ ...letterhead })
+    const { name, details, payment, sstNo } = letterhead
+    await saveCompany({ name, details, payment, sstNo: sstNo?.trim() })
     editing.value = false
   } catch (e) {
     error.value = `The letterhead was not saved. ${(e as Error).message}`
@@ -38,11 +39,12 @@ async function save() {
     <div class="form make-form">
       <label class="wide">Company name <input v-model="letterhead.name" maxlength="120" /></label>
       <label class="wide">Address, registration number, phone and email <textarea v-model="letterhead.details" rows="3" maxlength="600" /></label>
+      <label v-if="payment" class="wide">SST registration number, if you have one <input v-model="letterhead.sstNo" maxlength="35" placeholder="Without it, no SST is charged" /></label>
       <label v-if="payment" class="wide">Payment details, printed on invoices <textarea v-model="letterhead.payment" rows="3" maxlength="600" placeholder="Bank, account number and payment terms" /></label>
     </div>
     <div class="row after"><button type="button" class="btn small primary" :disabled="busy" @click="save"><Check />Use this letterhead</button><button type="button" class="btn small" @click="editing = false">Cancel</button></div>
   </template>
-  <p v-else class="muted make-plain">{{ company.name }}{{ company.details ? `\n${company.details}` : '' }}</p>
+  <p v-else class="muted make-plain">{{ company.name }}{{ company.details ? `\n${company.details}` : '' }}{{ payment && company.sstNo ? `\nSST no ${company.sstNo}` : '' }}</p>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
   <p v-if="isShared && !companyShared" class="notice warn">Only kept in this browser. To share it with everyone, run supabase/schema.sql in Supabase again.</p>
 </template>

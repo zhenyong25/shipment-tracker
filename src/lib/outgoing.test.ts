@@ -19,7 +19,7 @@ it('bills the selling prices only, with USD at the rate of the job', () => {
   expect(blocker('invoice', j)).toBe('')
   expect(invoiceLines(j).map((l) => l.amount)).toEqual([100, 41.5])
   const d = draft('invoice', j)
-  expect(draftTotal({ ...d, sst: 8.5 })).toBe(150)
+  expect(draftTotal(d)).toBe(141.5)
   // What we pay must never reach a customer.
   expect(JSON.stringify(d)).not.toMatch(/999|60/)
   expect(blocker('invoice', job())).toContain('no selling prices')

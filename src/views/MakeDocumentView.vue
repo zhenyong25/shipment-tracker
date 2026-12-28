@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { ArrowLeft, Check, Download, FilePen, LoaderCircle, Save, Share2 } from '@lucide/vue'
+import { ArrowLeft, Check, Download, FilePen, LoaderCircle, Percent, Save, Share2 } from '@lucide/vue'
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import NotFoundView from './NotFoundView.vue'
 import LetterheadForm from '../components/LetterheadForm.vue'
 import PdfView from '../components/PdfView.vue'
-import { company } from '../lib/company'
+import { company, saveCompany } from '../lib/company'
+import { findCharge, RATES, sstByRate, sstTotal, usualRate } from '../lib/sst'
 import { files, saveToDevice, sha256, type StoredFile } from '../lib/files'
-import { money, toDateString, type Job } from '../lib/job'
+import { money, sum, toDateString, type Job } from '../lib/job'
 import { JOB_TYPES } from '../lib/jobTypes'
-import { blocker, draft, draftTotal, OUTGOING, outgoingFor, unprintable, type Draft, type OutgoingKind } from '../lib/outgoing'
+import { blocker, draft, draftTotal, OUTGOING, outgoingFor, rateLines, unprintable, type Draft, type Line, type OutgoingKind } from '../lib/outgoing'
 import { addFile, useJobStore } from '../stores/jobs'
 
 /** Writes a document for a job, shows it as it will look, and keeps it with the job. */
@@ -35,6 +36,22 @@ const fileName = computed(() => `${def.label} ${form.number}`.replace(/[^\p{L}\p
 const pdfFile = () => new File([pdf.value!], fileName.value, { type: 'application/pdf' })
 const canShare = computed(() => !!pdf.value && !!navigator.canShare?.({ files: [pdfFile()] }))
 
+const unset = computed(() => (kind === 'invoice' && company.value.sstNo ? form.lines?.find((l) => l.rate === undefined) : undefined))
+const rates = () => Object.fromEntries((form.lines ?? []).filter((l) => l.chargeId && l.rate !== undefined && usualRate(findCharge(l.chargeId)!, company.value.sstRates) !== l.rate).map((l) => [l.chargeId!, l.rate!]))
+const changedRates = computed(() => Object.keys(rates()).length > 0)
+const setRate = (l: Line, e: Event) => { l.rate = Number((e.target as HTMLSelectElement).value) }
+async function remember() {
+  busy.value = 'rates'
+  try {
+    await saveCompany({ sstRates: { ...company.value.sstRates, ...rates() } })
+  } catch (e) {
+    error.value = `The rates were not saved. ${(e as Error).message}`
+  } finally {
+    busy.value = ''
+  }
+}
+watch(() => company.value.sstNo, () => { if (kind === 'invoice' && form.lines) rateLines(form.lines, company.value) })
+
 let timer = 0
 let round = 0
 async function draw() {
@@ -55,6 +72,7 @@ watch([form, company], () => {
 }, { deep: true })
 /** The letterhead has loaded. */
 function ready() {
+  if (kind === 'invoice' && form.lines) rateLines(form.lines, company.value)
   if (valid.value && !stopped.value) draw()
 }
 onBeforeUnmount(() => { clearTimeout(timer); round++ })
@@ -66,6 +84,7 @@ async function keep() {
   let stored = ''
   try {
     if (!form.number.trim()) throw new Error('Enter a number first.')
+    if (unset.value) throw new Error(`Choose the SST for ${unset.value.text}.`)
     if (taken.value) throw new Error(`Invoice number ${form.number} is already on job ${taken.value.jobNo}.`)
     clearTimeout(timer)
     await draw() // What is kept has to match the form, also when someone was just typing.
@@ -76,12 +95,13 @@ async function keep() {
     await files.put(entry.id, file)
     stored = entry.id
     const { date } = form
-    const total = draftTotal(form)
+    const printed = JSON.parse(JSON.stringify(form)) as Draft
+    const [total, sst] = [draftTotal(printed), sstTotal(printed.lines)]
     await store.update(props.id, (j: Job) => {
       addFile(j, entry)
       if (kind === 'invoice') {
         j.fields.invoiceNo = entry.refNo
-        j.bill = { no: entry.refNo, date: date || today, amount: total }
+        j.bill = { no: entry.refNo, date: date || today, amount: total, sst, draft: printed }
       }
       const step = def.step?.(j)
       if (step && JOB_TYPES[j.type].steps.some((s) => s.id === step)) j.steps[step] ??= date || today
@@ -115,11 +135,23 @@ const share = () => navigator.share({ files: [pdfFile()], title: fileName.value 
             <label>{{ kind === 'invoice' ? 'Invoice number' : 'Reference' }} <input v-model="form.number" required maxlength="60" /></label>
             <label>Date <input v-model="form.date" type="date" required /></label>
             <label class="wide">{{ kind === 'invoice' ? 'Bill to, with the address' : 'To, with the address' }} <textarea v-model="form.to" rows="3" maxlength="600" /></label>
-            <label v-if="kind === 'invoice'">SST in total (RM) <input v-model.number="form.sst" type="number" step="0.01" min="0" /></label>
             <label class="wide">Notes <textarea v-model="form.notes" rows="3" maxlength="2000" /></label>
           </div>
-          <p v-if="kind === 'invoice'" class="muted after">Total RM {{ money(draftTotal(form)) }}. The charges are the amounts on the <RouterLink :to="`/jobs/${id}?tab=costing`">costing sheet</RouterLink>. SST is not worked out for you.</p>
           <p v-if="taken" class="error">Invoice number {{ form.number }} is already on job {{ taken.jobNo }}.</p>
+        </section>
+        <section v-if="kind === 'invoice'" class="make-part">
+          <h2><Percent />Charges and SST</h2>
+          <p class="muted">The charges are the amounts on the <RouterLink :to="`/jobs/${id}?tab=costing`">costing sheet</RouterLink>.</p>
+          <ul class="offers">
+            <li v-for="(l, i) in form.lines" :key="i"><span class="fill">{{ l.text }}</span><span class="sum">RM {{ money(l.amount) }}</span>
+              <select v-if="company.sstNo" class="sst-pick" :class="{ loss: l.rate === undefined }" :value="l.rate ?? ''" :aria-label="`SST on ${l.text}`" @change="setRate(l, $event)"><option value="" disabled>Choose SST</option><option v-for="r in RATES" :key="r" :value="r">{{ r ? `SST ${r}%` : 'No SST' }}</option></select></li>
+          </ul>
+          <dl class="sums"><div><dt>Total without SST</dt><dd>RM {{ money(sum(form.lines.map((l) => l.amount))) }}</dd></div>
+            <div v-for="t in sstByRate(form.lines)" :key="t.rate"><dt>SST {{ t.rate }}% on RM {{ money(t.amount) }}</dt><dd>RM {{ money(t.tax) }}</dd></div>
+            <div class="sum-total"><dt>Total</dt><dd>RM {{ money(draftTotal(form)) }}</dd></div></dl>
+          <p v-if="!company.sstNo" class="notice">No SST is charged. If the company is registered for SST, add the number under Letterhead.</p>
+          <p v-else-if="unset" class="notice warn">RAF's sheet doesn't say whether {{ unset.text }} has SST. Choose it above.</p>
+          <p v-else-if="changedRates" class="row after"><button type="button" class="btn small" :disabled="!!busy" @click="remember"><Check />Use these rates next time</button></p>
         </section>
         <details class="make-part"><summary>Shipment details</summary>
           <div class="form make-form"><label v-for="r in form.rows" :key="r.label">{{ r.label }} <input v-model="r.value" maxlength="400" /></label></div>
@@ -130,8 +162,8 @@ const share = () => navigator.share({ files: [pdfFile()], title: fileName.value 
           <p v-if="error" class="error" role="alert">{{ error }}</p>
           <p v-if="saved" class="notice did fill" role="status">Kept with the job.<button type="button" class="btn small" @click="router.push(`/jobs/${id}?tab=documents`)">See its PDFs</button></p>
           <button class="btn primary" :disabled="!!busy || !pdf || saved"><component :is="busy === 'keep' ? LoaderCircle : saved ? Check : Save" :class="{ spin: busy === 'keep' }" />{{ saved ? 'Saved' : 'Save to job' }}</button>
-          <button type="button" class="btn" :disabled="!pdf" @click="saveToDevice(pdf!, fileName)"><Download />Download</button>
-          <button v-if="canShare" type="button" class="btn" @click="share"><Share2 />Share</button>
+          <button type="button" class="btn" :disabled="!pdf || !!unset" @click="saveToDevice(pdf!, fileName)"><Download />Download</button>
+          <button v-if="canShare" type="button" class="btn" :disabled="!!unset" @click="share"><Share2 />Share</button>
           <small v-if="def.stepLabel && !saved" class="fill">Saving also ticks “{{ def.stepLabel }}”.</small>
         </div>
       </form>
