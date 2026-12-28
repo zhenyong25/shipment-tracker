@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { newJob, toDateString, type CarrierInvoice, type Job } from '../lib/job'
-import { JOB_TYPES, type JobType } from '../lib/jobTypes'
+import { invoiceKind, newJob, toDateString, type Job, type SupplierInvoice } from '../lib/job'
+import { INVOICE_STEPS, JOB_TYPES, type JobType } from '../lib/jobTypes'
 import { loadJobs, saveJobs } from '../lib/storage'
 import { sampleJobs } from '../lib/sample'
 
@@ -67,27 +67,34 @@ export const useJobStore = defineStore('jobs', () => {
 })
 
 const today = () => toDateString(new Date())
-const tick = (job: Job, ...steps: string[]) => steps.forEach((s) => (job.steps[s] ??= today()))
+/** Ticks the steps that belong to this type of job, and leaves dates that are already there. */
+function tick(job: Job, steps: string[]) {
+  for (const { id } of JOB_TYPES[job.type].steps) if (steps.includes(id)) job.steps[id] ??= today()
+}
 
 /** Puts a booking's details in the job. They replace what the job had. */
 export function applyBooking(job: Job, fields: Record<string, string>, fileName: string) {
   Object.assign(job.fields, fields)
   job.bookingFile = fileName
-  tick(job, 'booking', 'job_sheet')
+  tick(job, ['booking', 'job_sheet', 'im_job_sheet'])
 }
 
 /** Adds an invoice's costs. Its shipment details only fill what the job leaves blank. */
-export function applyInvoice(job: Job, invoice: CarrierInvoice, fields: Record<string, string>, containers: string[]) {
+export function applyInvoice(job: Job, invoice: SupplierInvoice, fields: Record<string, string> = {}, containers: string[] = []) {
   job.invoices.push(invoice)
   for (const [key, value] of Object.entries(fields)) job.fields[key] ||= value
   for (const no of containers) {
     if (!job.containers.some((c) => sameText(c.no, no))) job.containers.push({ no, delivery: '', advise: '', place: '' })
   }
-  // The carrier only bills a booked shipment.
-  tick(job, 'booking', 'job_sheet', 'carrier_invoice')
+  tick(job, INVOICE_STEPS[invoiceKind(invoice)])
 }
 
 export function removeInvoice(job: Job, invoiceNo: string) {
-  job.invoices = job.invoices.filter((i) => i.invoiceNo !== invoiceNo)
-  if (!job.invoices.length) delete job.steps.carrier_invoice
+  const removed = job.invoices.find((i) => i.invoiceNo === invoiceNo)
+  if (!removed) return
+  job.invoices = job.invoices.filter((i) => i !== removed)
+  const kind = invoiceKind(removed)
+  if (job.invoices.some((i) => invoiceKind(i) === kind)) return
+  // Only the "invoice received" steps are undone. The work itself still happened.
+  for (const step of INVOICE_STEPS[kind]) if (step.endsWith('_invoice')) delete job.steps[step]
 }

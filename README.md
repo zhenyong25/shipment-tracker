@@ -3,10 +3,12 @@
 Tracks freight forwarding jobs from quotation to billing. Built with Vue 3, Pinia, Vue Router, TypeScript and Vite.
 
 - Upload a booking confirmation (PDF) to fill in the job sheet
-- Upload a shipping line invoice (PDF) to fill in the costing sheet
-- Follow the nine export steps, the document checklist and the profit of each job
+- Upload a shipping line or haulier invoice (PDF) to fill in the costing sheet
+- Enter scanned invoices by hand, against the same charge codes
+- Follow the export and import steps, the document checklist and the profit of each job
 
-PDFs are read in the browser and aren't sent anywhere. Only Sinokor's layouts are supported so far.
+PDFs are read in the browser and aren't sent anywhere. Supported so far: Sinokor bookings and invoices, and
+Superb Logistics haulage invoices. Scans have no text to read.
 
 **Jobs are saved in the browser you use.** Other people and devices don't see them, and clearing the
 browser's site data deletes them. Sharing needs a database and a login, which aren't built yet.

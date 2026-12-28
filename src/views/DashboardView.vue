@@ -3,13 +3,19 @@ import { computed } from 'vue'
 import EmptyState from '../components/EmptyState.vue'
 import JobTable from '../components/JobTable.vue'
 import { nextStep, SI_WARNING_DAYS, siIsUrgent } from '../lib/job'
-import { EXPORT_STEPS, JOB_TYPE_IDS, JOB_TYPES } from '../lib/jobTypes'
+import { EXPORT_STEPS, IMPORT_STEPS, JOB_TYPE_IDS, JOB_TYPES } from '../lib/jobTypes'
 import { useJobStore } from '../stores/jobs'
 
 const store = useJobStore()
 const active = computed(() => store.sorted.filter((j) => !j.completed))
 const urgent = computed(() => active.value.filter((j) => siIsUrgent(j)))
 const waitingFor = (step: string) => active.value.filter((j) => nextStep(j)?.id === step).length
+const pipelines = computed(() =>
+  [
+    { title: 'Export jobs by next step', steps: EXPORT_STEPS },
+    { title: 'Import jobs by next step', steps: IMPORT_STEPS },
+  ].filter((p) => active.value.some((j) => JOB_TYPES[j.type].steps === p.steps)),
+)
 const byType = computed(() => JOB_TYPE_IDS.map((t) => ({ t, n: active.value.filter((j) => j.type === t).length })).filter((x) => x.n))
 </script>
 
@@ -21,10 +27,10 @@ const byType = computed(() => JOB_TYPE_IDS.map((t) => ({ t, n: active.value.filt
       {{ active.length }} active {{ active.length === 1 ? 'job' : 'jobs' }}<template v-for="x in byType" :key="x.t">
         · <RouterLink :to="`/jobs?type=${x.t}`">{{ x.n }} {{ JOB_TYPES[x.t].label.toLowerCase() }}</RouterLink></template>
     </p>
-    <section>
-      <h2>Export jobs by next step</h2>
-      <ol class="pipeline">
-        <li v-for="s in EXPORT_STEPS" :key="s.id">
+    <section v-for="p in pipelines" :key="p.title">
+      <h2>{{ p.title }}</h2>
+      <ol class="pipeline" :style="{ '--count': p.steps.length }">
+        <li v-for="s in p.steps" :key="s.id">
           <RouterLink :to="`/jobs?next=${s.id}`" :class="{ zero: !waitingFor(s.id) }"><strong>{{ waitingFor(s.id) }}</strong><span>{{ s.label }}</span></RouterLink>
         </li>
       </ol>

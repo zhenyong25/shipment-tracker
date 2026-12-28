@@ -62,6 +62,49 @@ describe('carrier invoice', () => {
   })
 })
 
+describe('haulier invoice', () => {
+  const row = (y: number, name: string, amount: string) => [at(67, y, '0 %'), at(90, y, name), at(372, y, '1.00'), at(426, y, amount), at(503, y + 1, '0.00'), at(556, y, amount)]
+  const haulier = (origin: string, dest: string) => [
+    at(48, 811, 'DEMO HAULIER SDN. BHD.'), at(263, 704, 'TAX INVOICE'),
+    at(383, 682, 'Date'), at(472, 682, ':'), at(477, 682, '10-12-2030'), at(383, 664, 'Invoice No.'), at(472, 664, ':'), at(477, 664, 'H001'),
+    at(42, 581, 'VESSEL NAME / VOY'), at(139, 581, ': DEMO VESSEL / 019N'), at(353, 581, 'Origin / Dest'), at(420, 581, `: ${origin} / ${dest}`),
+    at(42, 566, 'ETA'), at(139, 566, ': 11-12-2030'), at(353, 566, 'Shipper'), at(420, 566, ':'), at(425, 566, 'DEMO SHIPPER'),
+    at(42, 554, 'B/L No.'), at(139, 554, ':'), at(144, 554, 'DEMOBL1'), at(42, 525, 'Commodity'), at(139, 526, ':'), at(144, 525, '1 x 20GP 0 GENERAL CARGO'),
+    at(42, 511, 'Container No.'), at(144, 511, 'ABCU1234567 / 20GP'),
+    ...row(468, 'DEPOT GATE CHARGES', '60.00'), ...row(456, 'FAF CHARGES', '121.02'), ...row(444, 'HAULAGE CHARGES', '614.00'), ...row(423, 'REBATE HAULAGE CHARGES', '-307.00'),
+    at(426, 407, '488.02'), at(556, 407, '488.02'), at(383, 330, 'Total Amount Payable'), at(500, 330, ':'), at(556, 330, '488.02'),
+  ]
+
+  it('reads the charges, with the rebate taken off', () => {
+    const doc = parseDocument(haulier('MYPKG', 'DEHAM')) as InvoiceDoc
+    expect(doc).toMatchObject({ source: 'haulier', supplier: 'DEMO HAULIER SDN. BHD.', direction: 'export', invoiceNo: 'H001', date: '2030-12-10', blNo: 'DEMOBL1', containers: ['ABCU1234567'], totalMatches: true })
+    expect(doc.lines.map((l) => l.myr)).toEqual([60, 121.02, 614, -307])
+    expect(doc.fields).toMatchObject({ vessel: 'DEMO VESSEL / 019N', etaPol: '2030-12-11', volume: '1 x 20GP', shipper: 'DEMO SHIPPER' })
+  })
+
+  it('treats a Malaysian destination as an import', () => {
+    const doc = parseDocument(haulier('CNXMN', 'MYPKG')) as InvoiceDoc
+    expect(doc.direction).toBe('import')
+    expect(doc.fields).toMatchObject({ etaPod: '2030-12-11' })
+  })
+
+  it('suggests haulage lines, and flags the fuel charge for checking', () => {
+    const pick = (type: 'sea_export' | 'sea_import', name: string) => {
+      const s = suggestCharge(type, name, 'haulier')
+      return [CHARGES[type].find((c) => c.id === s.chargeId)?.code, s.sure]
+    }
+    expect(pick('sea_export', 'DEPOT GATE CHARGES')).toEqual(['SE-00032', true])
+    expect(pick('sea_export', 'REBATE HAULAGE CHARGES')).toEqual(['SE-00029', true])
+    expect(pick('sea_export', 'FAF CHARGES')).toEqual(['SE-00029', false])
+    expect(pick('sea_import', 'TRANSPORTATION CHARGES')).toEqual(['SI-00042', true])
+  })
+})
+
+it('suggests import lines for a forwarding agent', () => {
+  const code = (name: string) => CHARGES.sea_import.find((c) => c.id === suggestCharge('sea_import', name, 'agent').chargeId)?.code
+  expect(['DOCUMENTATION FEE', 'FORWARDING FEE', 'EDI FEE', 'EFT CHARGES', 'FCL / LCL CHARGES'].map(code)).toEqual(['SI-00013', 'SI-00024', 'SI-00019', 'SI-00020', 'SI-00033'])
+})
+
 it('rejects scans and unknown layouts', () => {
   expect(() => parseDocument([])).toThrow('no readable text')
   expect(() => parseDocument([at(1, 1, 'Something else')])).toThrow('not recognised')

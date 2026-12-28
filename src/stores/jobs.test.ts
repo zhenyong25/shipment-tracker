@@ -2,10 +2,10 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { applyBooking, applyInvoice, removeInvoice, useJobStore } from './jobs'
 import { CHARGES } from '../lib/charges'
-import { nextStep, siIsUrgent, totals, type CarrierInvoice } from '../lib/job'
+import { nextStep, siIsUrgent, totals, type SupplierInvoice } from '../lib/job'
 
 const freight = CHARGES.sea_export[0]!.id
-const invoice = (no = 'INV1'): CarrierInvoice => ({
+const invoice = (no = 'INV1'): SupplierInvoice => ({
   invoiceNo: no, date: '2030-01-05', fileName: 'x.pdf', lines: [{ name: 'OCEAN FREIGHT', currency: 'USD', rate: 4.2565, foreign: 20, myr: 85.13, chargeId: freight }],
 })
 const freshStore = () => {
@@ -90,4 +90,21 @@ it('sets unreadable data aside instead of losing it', () => {
   localStorage.setItem('shipment-tracker:jobs:v1', '{broken')
   expect(freshStore().jobs).toEqual([])
   expect(localStorage.getItem('shipment-tracker:jobs:v1:unreadable')).toBe('{broken')
+})
+
+it('runs an import job through its own steps', () => {
+  const store = freshStore()
+  const charge = CHARGES.sea_import[0]!.id
+  const agent = (no: string): SupplierInvoice => ({ ...invoice(no), kind: 'agent', lines: [{ ...invoice().lines[0]!, chargeId: charge }] })
+  const id = store.create('sea_import', 'I1', (j) => Object.assign(j.fields, { etdPol: '2020-01-01' }))
+  expect(nextStep(store.byId(id)!)?.id).toBe('im_bl')
+  expect(siIsUrgent(store.byId(id)!)).toBe(false)
+  store.update(id, (j) => { applyInvoice(j, agent('A1')); applyInvoice(j, agent('A2')) })
+  expect(Object.keys(store.byId(id)!.steps)).toEqual(['im_agent_invoice'])
+  store.update(id, (j) => applyInvoice(j, { ...agent('T1'), kind: 'haulier' }))
+  expect(Object.keys(store.byId(id)!.steps).sort()).toEqual(['im_agent_invoice', 'im_transport', 'im_transport_invoice'])
+  store.update(id, (j) => removeInvoice(j, 'A1'))
+  expect(store.byId(id)!.steps.im_agent_invoice).toBeTruthy()
+  store.update(id, (j) => { removeInvoice(j, 'A2'); removeInvoice(j, 'T1') })
+  expect(Object.keys(store.byId(id)!.steps)).toEqual(['im_transport'])
 })

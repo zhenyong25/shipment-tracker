@@ -1,5 +1,5 @@
 import { CHARGES } from './charges'
-import { JOB_TYPES, type JobType } from './jobTypes'
+import { JOB_TYPES, type InvoiceKind, type JobType } from './jobTypes'
 
 export interface Container { no: string; delivery: string; advise: string; place: string }
 export interface ChargeEntry { cost?: number; amount?: number; costUsd?: number; amountUsd?: number }
@@ -14,7 +14,17 @@ export interface InvoiceLine {
   myr: number
   chargeId: string
 }
-export interface CarrierInvoice { invoiceNo: string; date: string; fileName: string; lines: InvoiceLine[] }
+export interface SupplierInvoice {
+  /** Missing on invoices saved before haulier and agent invoices were added. Those are all from carriers. */
+  kind?: InvoiceKind
+  supplier?: string
+  invoiceNo: string
+  date: string
+  /** Empty when the invoice was typed in. */
+  fileName: string
+  lines: InvoiceLine[]
+}
+export const invoiceKind = (i: SupplierInvoice): InvoiceKind => i.kind ?? 'carrier'
 
 export interface Job {
   id: string
@@ -30,7 +40,7 @@ export interface Job {
   docs: Record<string, string>
   charges: Record<string, ChargeEntry>
   fxRate?: number
-  invoices: CarrierInvoice[]
+  invoices: SupplierInvoice[]
   bookingFile?: string
 }
 
@@ -58,17 +68,15 @@ export const nextStep = (j: Job) =>
 
 export function progressLabel(j: Job): string {
   if (j.completed) return 'Completed'
-  const { steps, checklist, parties } = JOB_TYPES[j.type]
-  if (steps.length) return nextStep(j)?.label ?? 'All steps done'
-  if (!checklist.length) return 'Open'
-  return `${Object.keys(j.docs).length} of ${checklist.length * parties.length} documents`
+  if (!JOB_TYPES[j.type].steps.length) return 'Open'
+  return nextStep(j)?.label ?? 'All steps done'
 }
 
 export const SI_WARNING_DAYS = 3
 /** An export job whose cut-off (or ETD, if no cut-off is set) is near or past, with no SI prepared. */
 export function siIsUrgent(j: Job, now = new Date()): boolean {
   const deadline = j.fields.siCutoff || j.fields.etdPol
-  if (!deadline || j.completed || j.steps.si || !JOB_TYPES[j.type].steps.length) return false
+  if (!deadline || j.completed || j.steps.si || !JOB_TYPES[j.type].steps.some((s) => s.id === 'si')) return false
   const limit = new Date(now)
   limit.setDate(limit.getDate() + SI_WARNING_DAYS)
   return deadline.slice(0, 10) <= toDateString(limit)
@@ -81,7 +89,7 @@ export function matches(j: Job, query: string): boolean {
   )
 }
 
-export const invoiceTotal = (inv: CarrierInvoice) => sum(inv.lines.map((l) => l.myr))
+export const invoiceTotal = (inv: SupplierInvoice) => sum(inv.lines.map((l) => l.myr))
 export const invoiceLinesFor = (j: Job, chargeId: string) =>
   j.invoices.flatMap((inv) => inv.lines.filter((l) => l.chargeId === chargeId).map((line) => ({ ...line, invoiceNo: inv.invoiceNo })))
 
