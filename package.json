@@ -10,14 +10,23 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "^6.0.0",
     "@supabase/supabase-js": "^2.121.0",
+    "d3-geo": "^3.1.2",
     "pdfjs-dist": "^6.5.438",
     "pinia": "^4.1.1",
+    "three": "^0.188.0",
+    "topojson-client": "^3.1.0",
     "vue": "^3.5.48",
-    "vue-router": "^5.7.7"
+    "vue-router": "^5.7.7",
+    "world-atlas": "^2.0.2"
   },
   "devDependencies": {
+    "@types/d3-geo": "^3.1.1",
+    "@types/geojson": "^7946.0.16",
     "@types/node": "^22.20.8",
+    "@types/three": "^0.188.0",
+    "@types/topojson-client": "^3.1.5",
     "@vitejs/plugin-vue": "^6.1.2",
     "jsdom": "^31.3.0",
     "typescript": "^5.9.3",
