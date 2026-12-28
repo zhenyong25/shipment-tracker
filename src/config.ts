@@ -4,8 +4,8 @@
  * Both values are safe to publish: the access rules in supabase/schema.sql protect the data.
  * Never put the secret key (sb_secret_…) or the database password here.
  */
-const URL = ''
-const PUBLISHABLE_KEY = ''
+const URL = 'https://ccyjznbqfwepcwpkpljl.supabase.co'
+const PUBLISHABLE_KEY = 'sb_publishable_ozn7oFHhKc_os0OpFfW7Pg_ZGIQ90eY'
 
 // A .env.local file can point your own machine to another project.
 export const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL ?? URL
