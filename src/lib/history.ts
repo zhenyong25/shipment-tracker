@@ -5,6 +5,8 @@ import { explain } from './database'
 import { FILE_KINDS, type StoredFile } from './files'
 import { formatDate, money, type ChargeEntry, type Container, type ReceivedDoc, type SupplierInvoice } from './job'
 import { fieldLabel, JOB_TYPES, type JobType } from './jobTypes'
+import type { PriceLine, Quote } from './quotes'
+import type { RecordKind } from './records'
 import { SHIPPING_DOCS } from './shippingDocs'
 import { supabase } from './supabase'
 
@@ -12,7 +14,7 @@ import { supabase } from './supabase'
 export interface Difference { path: string[]; from?: unknown; to?: unknown }
 export interface HistoryEntry {
   id: number; at: string; user_id: string | null; user_name: string
-  about: 'job' | 'company' | 'staff'; action: 'created' | 'changed' | 'deleted'
+  about: 'job' | 'company' | 'staff' | RecordKind; action: 'created' | 'changed' | 'deleted'
   job_id: string | null; job_no: string | null; job_type: JobType | null; changes: Difference[]
 }
 /** The amounts of a charge, without its price per unit. */
@@ -38,6 +40,7 @@ export async function fetchHistory(only: { jobId?: string; userId?: string; jobN
 
 const NAMES: Record<string, string> = {
   jobNo: 'Job number', type: 'Kind of job', fxRate: 'USD rate', freeDays: 'Free days', dischargedOn: 'Discharged on', bookingFile: 'Booking file', bookingDate: 'Booking date',
+  quoteNo: 'Made from quotation',
   name: 'Name', details: 'Address and contact', payment: 'Payment details',
 }
 const PRICES: Record<keyof Amounts, string> = { planned: 'planned cost', cost: 'cost', amount: 'selling price', costUsd: 'cost in USD', amountUsd: 'selling price in USD' }
@@ -138,21 +141,42 @@ function words({ path: [group = '', key = ''], from, to }: Difference, type: Job
       const labels = (x: unknown) => ((x as { files?: { label: string }[] })?.files ?? []).map((f) => f.label).join(', ')
       return [{ mark: 'share', text: from ? 'Changed or renewed the documents shared with the customer' : 'Made a tracking link for the customer', detail: labels(to) || 'No documents' }]
     }
+    case 'quoteId': return []
     case 'completed': return to === true ? [{ mark: 'done', text: 'Marked the job completed' }] : from === true ? [{ mark: 'edit', text: 'Reopened the job' }] : []
     default: return [edit(NAMES[group] ?? group, from, to, group === 'type' ? (v) => JOB_TYPES[v as JobType]?.label ?? show(v) : show)]
   }
 }
+
+const RECORDS: Record<RecordKind, string> = { quote: 'quotation', rate: 'carrier rate' }
+const RECORD_NAMES: Record<string, string> = {
+  no: 'Number', type: 'Kind of job', status: 'Status', date: 'Date', validFrom: 'Valid from', validUntil: 'Valid until', customer: 'Customer', pol: 'From', pod: 'To', carrier: 'Carrier', transit: 'Transit time', description: 'Goods', fxRate: 'USD rate', notes: 'Notes',
+}
+function recordWords({ path: [key = ''], from, to }: Difference, type: JobType): Line[] {
+  if (key === 'lines') {
+    const { gone, added, both } = pairs<PriceLine>(from, to, (l) => l.id)
+    const name = (l: PriceLine) => l.text || CHARGES[type].find((c) => c.id === l.chargeId)?.label || 'charge'
+    const price = (v: unknown) => { const l = v as PriceLine; return `${[l.cost !== undefined && `cost ${l.currency} ${money(l.cost)}`, l.sell !== undefined && `price ${l.currency} ${money(l.sell)}`].filter(Boolean).join(', ') || 'no price'} per ${UNITS[l.unit]?.short ?? l.unit}` }
+    return [
+      ...added.map((l): Line => ({ mark: 'add', text: `Added ${name(l)}`, detail: price(l) })), ...gone.map((l): Line => ({ mark: 'delete', text: `Removed ${name(l)}`, detail: price(l) })),
+      ...both.filter(([a, b]) => JSON.stringify(a) !== JSON.stringify(b)).map(([a, b]) => edit(name(b), a, b, price)),
+    ]
+  }
+  if (key === 'cargo') return [edit('Cargo', from, to, (v) => { const c = (v ?? {}) as Quote['cargo']; return [c.c20 && `${c.c20} × 20'`, c.c40 && `${c.c40} × 40'`, c.packages && `${c.packages} packages`, c.weight && `${show(c.weight)} kg`, c.cbm && `${show(c.cbm)} CBM`].filter(Boolean).join(', ') || 'empty' })]
+  return [edit(RECORD_NAMES[key] ?? key, from, to, key === 'type' ? (v) => JOB_TYPES[v as JobType]?.label ?? show(v) : show)]
+}
+const isRecord = (about: HistoryEntry['about']): about is RecordKind => about in RECORDS
 
 /** What one entry says. Uploads and deletions come first, because people look for those. */
 export function linesOf(e: HistoryEntry): Line[] {
   const order: Mark[] = ['delete', 'upload', 'share', 'done', 'add', 'edit']
   const type = e.job_type && JOB_TYPES[e.job_type] ? e.job_type : 'transport'
   return e.changes.filter((c) => !(e.about === 'job' && e.action === 'created' && ['jobNo', 'type'].includes(c.path[0]!)))
-    .flatMap((c) => words(c, type)).sort((a, b) => order.indexOf(a.mark) - order.indexOf(b.mark))
+    .flatMap((c) => (isRecord(e.about) ? recordWords(c, type) : words(c, type))).sort((a, b) => order.indexOf(a.mark) - order.indexOf(b.mark))
 }
 /** What happened, after the person's name. */
 export function headline(e: HistoryEntry): string {
   if (e.about === 'company') return 'changed the letterhead'
+  if (isRecord(e.about)) return `${e.action} the ${RECORDS[e.about]}`
   if (e.about === 'staff') return { created: 'gave someone access', changed: 'changed the staff list', deleted: 'removed someone’s access' }[e.action]
   if (e.action === 'changed' && !e.changes.length) return 'made the last change before this history began'
   return { created: 'created the job', changed: 'changed the job', deleted: 'deleted the job' }[e.action]

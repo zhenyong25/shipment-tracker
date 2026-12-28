@@ -10,6 +10,7 @@ Tracks freight forwarding jobs from quotation to billing. Built with Vue 3, Pini
 - Start the day with one list of what needs someone, and do most of it with one click
 - Give a customer a link to follow a job, without a login
 - Make the notice of arrival, shipping instruction and customer invoice as PDFs
+- Save carrier rates, quote from them, send the quotation as a PDF, and turn it into a job
 - Enter the cargo once: volume, chargeable weight and prices per unit work themselves out
 - Prepare the customs declaration: HS codes, estimated duty and tax, and a warning while a permit is missing
 - Count down the free time of each import container
@@ -46,6 +47,8 @@ Needs Node.js 22 or later.
 - `src/lib/freeTime.ts`: the countdown to demurrage and detention
 - `src/lib/cargo.ts`: volume, chargeable weight, and what a price can be per
 - `src/lib/customs.ts`: the customs declaration, its duty and tax, and what is still missing
+- `src/lib/quotes.ts`: quotations and carrier rates, and how a quotation becomes a job
+- `src/lib/records.ts`: where quotations and rates are kept, beside the jobs
 - `src/lib/money.ts`: profit across jobs, and what is still to bill or pay
 - `src/lib/documents.ts`: reads bookings and invoices, and matches charges to codes. Add other carriers here.
 - `src/lib/shippingDocs.ts`: reads BLs, arrival notices, trade documents and Form E, and matches them to jobs
