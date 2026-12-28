@@ -1,21 +1,22 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import DashboardView from './views/DashboardView.vue'
-import ShipmentListView from './views/ShipmentListView.vue'
-import ShipmentDetailView from './views/ShipmentDetailView.vue'
-import ShipmentFormView from './views/ShipmentFormView.vue'
+import JobListView from './views/JobListView.vue'
+import JobView from './views/JobView.vue'
+import NewJobView from './views/NewJobView.vue'
+import UploadView from './views/UploadView.vue'
 import NotFoundView from './views/NotFoundView.vue'
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', component: DashboardView, meta: { title: 'Dashboard' } },
-    { path: '/shipments', component: ShipmentListView, meta: { title: 'Shipments' } },
-    { path: '/shipments/new', component: ShipmentFormView, meta: { title: 'New shipment' } },
-    { path: '/shipments/:id', component: ShipmentDetailView, props: true, meta: { title: 'Shipment' } },
-    { path: '/shipments/:id/edit', component: ShipmentFormView, props: true, meta: { title: 'Edit shipment' } },
+    { path: '/jobs', component: JobListView, meta: { title: 'Jobs' } },
+    { path: '/jobs/new', component: NewJobView, meta: { title: 'New job' } },
+    { path: '/jobs/:id', component: JobView, props: true, meta: { title: 'Job' } },
+    { path: '/upload', component: UploadView, meta: { title: 'Upload document' } },
     { path: '/:path(.*)*', component: NotFoundView, meta: { title: 'Page not found' } },
   ],
-  scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
+  scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? undefined : { top: 0 }),
 })
 
 router.afterEach((to) => {

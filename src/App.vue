@@ -4,9 +4,10 @@
       <RouterLink to="/" class="brand">Shipment Tracker</RouterLink>
       <nav aria-label="Main">
         <RouterLink to="/">Dashboard</RouterLink>
-        <RouterLink to="/shipments">Shipments</RouterLink>
+        <RouterLink to="/jobs">Jobs</RouterLink>
+        <RouterLink to="/jobs/new">New job</RouterLink>
       </nav>
-      <RouterLink to="/shipments/new" class="btn primary">New shipment</RouterLink>
+      <RouterLink to="/upload" class="btn primary">Upload document</RouterLink>
     </div>
   </header>
   <main class="wrap">
