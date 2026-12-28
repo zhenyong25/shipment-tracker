@@ -24,6 +24,9 @@ const FOV = 35
 const NEAR = 1.5
 const HOME: Point = [104, 12]
 const IDLE_FRAME_MS = 33
+/** On a tour, how far craft get in a second, in globe radii. Planes are quicker. */
+const TOUR_SPEED = { ship: 0.045, plane: 0.09 }
+const TAIL = 0.16
 const MOVE_MS = 1400
 
 const RAD = Math.PI / 180
@@ -209,6 +212,8 @@ export class Globe {
   /** How far away the whole globe fits. It depends on the size of the screen. */
   private far = 4
   private touched = false
+  private tour = false
+  private paused = false
   private lastIdle = 0
   private waiting = 0
 
@@ -295,6 +300,20 @@ export class Globe {
   }
   private inView = (p: THREE.Vector3) => p.clone().normalize().dot(this.camera.position.clone().normalize()) > 1 / this.camera.position.length() - 0.01
 
+  /** A tour shows example routes, with craft that keep sailing along them. */
+  setTour(paused: boolean) {
+    this.tour = true
+    this.paused = paused
+    this.lastIdle = performance.now()
+    this.draw()
+  }
+  /** Moves in on where the shipments come together, or back out again. */
+  approach(close: boolean) {
+    if (close) this.flyTo(onGlobe([101.4, 3]), NEAR)
+    else this.look()
+    this.draw()
+  }
+
   setInset(inset: Inset) {
     this.inset = inset
     this.resize()
@@ -374,6 +393,35 @@ export class Globe {
 
   /** Puts the ship where it is on its way, and draws the way behind and ahead of it. */
   private place(d: Drawn) {
+    const { here, i } = this.moveCraft(d)
+    if (this.tour) return this.tourLines(d)
+    this.clearLines(d)
+    const chosen = d.voyage.id === this.selected
+    const quiet = this.selected ? 0.4 : 0.85
+    this.line(d, [...d.path.slice(0, i + 1), here], { width: chosen ? 4 : 2, opacity: chosen ? 1 : quiet })
+    this.line(d, [here, ...d.path.slice(i + 1)], { width: chosen ? 3 : 1.5, opacity: chosen ? 0.95 : quiet * 0.7, dash: [0.018, 0.013] })
+  }
+  private line(d: Drawn, points: THREE.Vector3[], style: { width: number; opacity: number; dash?: [number, number] }) {
+    if (points.length < 2) return
+    const [dashSize, gapSize] = style.dash ?? [1, 1]
+    const material = new LineMaterial({ color: COLOR[d.voyage.direction], linewidth: style.width, transparent: true, opacity: style.opacity, dashed: !!style.dash, dashSize, gapSize, depthWrite: false })
+    const drawn = new Line2(new LineGeometry().setPositions(points.flatMap((p) => p.toArray())), material)
+    if (style.dash) drawn.computeLineDistances()
+    d.group.add(drawn)
+    return drawn
+  }
+  /** The whole route, and over it a bright tail that follows the craft. The tail is one long dash. */
+  private tourLines(d: Drawn) {
+    this.clearLines(d)
+    const chosen = d.voyage.id === this.selected
+    this.line(d, d.path, { width: chosen ? 2.5 : 1.5, opacity: chosen ? 0.7 : 0.35 })
+    this.line(d, d.path, { width: chosen ? 5 : 3, opacity: 1, dash: [TAIL, d.lengths.at(-1)!] })
+    this.moveTail(d)
+  }
+  private moveTail(d: Drawn) {
+    for (const x of d.group.children) if (x instanceof Line2 && x.material.dashed) x.material.dashOffset = TAIL - d.lengths.at(-1)! * d.shown
+  }
+  private moveCraft(d: Drawn) {
     const total = d.lengths.at(-1)!
     const travelled = total * d.shown
     const i = Math.min(d.path.length - 2, Math.max(0, d.lengths.findIndex((l) => l >= travelled) - 1))
@@ -386,29 +434,19 @@ export class Globe {
     d.craft.position.copy(here)
     d.target.position.copy(here)
 
-    this.clearLines(d)
-    const chosen = d.voyage.id === this.selected
-    const line = (points: THREE.Vector3[], style: { width: number; opacity: number; dashed?: boolean }) => {
-      if (points.length < 2) return
-      const material = new LineMaterial({ color: COLOR[d.voyage.direction], linewidth: style.width, transparent: true, opacity: style.opacity, dashed: !!style.dashed, dashSize: 0.018, gapSize: 0.013, depthWrite: false })
-      const drawn = new Line2(new LineGeometry().setPositions(points.flatMap((p) => p.toArray())), material)
-      if (style.dashed) drawn.computeLineDistances()
-      d.group.add(drawn)
-    }
-    const quiet = this.selected ? 0.4 : 0.85
-    line([...d.path.slice(0, i + 1), here], { width: chosen ? 4 : 2, opacity: chosen ? 1 : quiet })
-    line([here, ...d.path.slice(i + 1)], { width: chosen ? 3 : 1.5, opacity: chosen ? 0.95 : quiet * 0.7, dashed: true })
+    return { here, i }
   }
 
   /** Flies to a shipment and sails it to where it is now. Null shows the whole globe. */
   select(id: string | null) {
     this.selected = id && this.drawn.has(id) ? id : null
     const d = this.selected ? this.drawn.get(this.selected) : undefined
-    for (const other of this.drawn.values()) {
+    if (this.tour) for (const x of this.drawn.values()) this.tourLines(x)
+    else for (const other of this.drawn.values()) {
       other.shown = other.voyage.fraction
       if (other !== d || this.calm.matches) this.place(other)
     }
-    if (d && !this.calm.matches) {
+    if (d && !this.tour && !this.calm.matches) {
       d.shown = 0
       this.place(d)
     }
@@ -462,7 +500,7 @@ export class Globe {
     }
     // The ship sets off with the camera, and keeps going even if someone takes over the camera.
     const d = this.selected ? this.drawn.get(this.selected) : undefined
-    if (d && d.shown < d.voyage.fraction) {
+    if (d && !this.tour && d.shown < d.voyage.fraction) {
       d.shown = Math.min(d.voyage.fraction, d.shown + Math.max(0.004, (d.voyage.fraction - d.shown) * 0.07))
       this.place(d)
       this.draw()
@@ -472,7 +510,9 @@ export class Globe {
     ;(this.earth.uniforms.sun!.value as THREE.Vector3).copy(sunNow())
     const size = (this.camera.position.length() - 1) * 0.052
     for (const x of this.drawn.values()) {
-      const scale = size * (x.voyage.id === this.selected ? 1.25 : 1)
+      // On a tour, craft grow as they set off and shrink as they arrive, so they don't jump back.
+      const ends = this.tour ? Math.max(0.001, Math.min(1, x.shown * 14, (1 - x.shown) * 14)) : 1
+      const scale = size * (x.voyage.id === this.selected ? 1.25 : 1) * ends
       x.craft.scale.setScalar(scale)
       x.target.scale.setScalar(scale)
     }
@@ -483,14 +523,26 @@ export class Globe {
   /** Keeps things gently moving: the way ahead of a selected ship, or else the whole globe. Slower than other motion, to save battery. */
   private idle(now: number) {
     const d = this.selected ? this.drawn.get(this.selected) : undefined
-    this.controls.autoRotate = !this.calm.matches && !d && !this.touched && !this.hovered && !this.flight
-    const moving = this.controls.autoRotate || (!!d && !this.calm.matches)
-    if (d && moving) {
+    this.controls.autoRotate = !this.calm.matches && !this.paused && !d && !this.touched && !this.hovered && !this.flight
+    const touring = this.tour && !this.paused && !this.calm.matches
+    const moving = touring || this.controls.autoRotate || (!this.tour && !!d && !this.calm.matches)
+    if (touring) this.sail(Math.min(100, now - this.lastIdle) / 1000)
+    else if (d && !this.tour && moving) {
       const step = Math.min(100, now - this.lastIdle) * 0.000012
       for (const line of d.group.children) if (line instanceof Line2 && line.material.dashed) line.material.dashOffset -= step
     }
     this.lastIdle = now
     if (moving && !this.waiting) this.waiting = window.setTimeout(this.draw, IDLE_FRAME_MS)
+  }
+
+  private sail(seconds: number) {
+    for (const d of this.drawn.values()) {
+      if (d.voyage.id === this.hovered) continue // Holds still while someone points at it.
+      const speed = TOUR_SPEED[d.voyage.air ? 'plane' : 'ship']
+      d.shown = (d.shown + (speed * seconds) / d.lengths.at(-1)!) % 1
+      this.moveCraft(d)
+      this.moveTail(d)
+    }
   }
 
   /** Puts the names next to the ports and the ship. */

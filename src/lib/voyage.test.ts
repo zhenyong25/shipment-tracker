@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { newJob } from './job'
 import { allPlaces, findPlace } from './ports'
 import { distanceKm, seaRoute, type Point } from './seaRoute'
+import { FEATURED, TOUR } from './tour'
 import { voyage } from './voyage'
 
 const now = new Date(2030, 0, 11, 12)
@@ -65,4 +66,9 @@ describe('sea routes', () => {
     expect(route('Port Klang', 'Hamburg').points.some(([lon, lat]) => lon > 31 && lon < 34 && lat > 28 && lat < 32)).toBe(true)
     expect(route('Port Klang', 'Los Angeles').miles).toBeLessThan(8600)
   })
+})
+
+it('knows every port on the sign-in page', () => {
+  expect(TOUR).toHaveLength(6)
+  for (const id of FEATURED) expect(TOUR.some((v) => v.id === id), id).toBe(true)
 })

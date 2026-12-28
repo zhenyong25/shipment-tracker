@@ -335,15 +335,72 @@ section.panel { padding: 20px 22px 24px; margin-top: 16px; }
 .track small { white-space: nowrap; }
 .track .next small { color: var(--kind); font-weight: 650; }
 
-.sign-in { display: grid; place-items: center; padding: 20px; overflow-y: auto; }
-.sign-in .login { position: relative; width: 100%; max-width: 400px; margin: 0; padding: 32px; border-radius: 24px; background: var(--glass); backdrop-filter: blur(20px); border: 1px solid var(--line); box-shadow: 0 24px 80px rgb(0 0 0 / .5); }
-.sign-in h1 { font-size: 1.5rem; margin-top: 10px; }
+/* Sign in: the globe on one side, the form on the other */
+.sign-in { display: grid; grid-template-columns: minmax(0, 1fr) clamp(420px, 36vw, 560px); }
+.scene { position: relative; margin: 0; overflow: hidden; }
+.scene::after { content: ''; position: absolute; inset: auto 0 0; height: 46%; background: linear-gradient(transparent, rgb(2 7 14 / .92) 70%); pointer-events: none; }
+.scene-text { position: absolute; z-index: 1; inset: auto 40px 36px; pointer-events: none; }
+.scene-text h2 { font-size: clamp(1.75rem, 2.9vw, 2.75rem); font-weight: 750; letter-spacing: -.03em; line-height: 1.1; margin: 0 0 8px; }
+.scene-text p { margin: 0 0 20px; font-size: 1.0625rem; color: #b6cad5; }
+.scene-routes { display: flex; flex-wrap: wrap; gap: 10px; }
+.scene-routes button { --kind: var(--import); pointer-events: auto; display: flex; align-items: center; gap: 12px; font: inherit; text-align: left; color: var(--text); background: var(--glass); backdrop-filter: blur(14px); border: 1px solid var(--line); border-radius: 16px; padding: 10px 16px 10px 10px; cursor: pointer; transition: border-color .2s, background .2s, translate .2s; }
+.scene-routes .export { --kind: var(--export); }
+.scene-routes .tile { --kind: inherit; }
+.scene-routes strong { font-weight: 600; white-space: nowrap; }
+.scene-routes strong .lucide { width: 14px; height: 14px; vertical-align: -.1em; color: var(--kind); }
+.scene-routes button:hover { translate: 0 -2px; border-color: var(--kind); }
+.scene-routes button[aria-pressed='true'] { border-color: var(--kind); background: color-mix(in srgb, var(--kind) 22%, #08161f); }
+.scene-pause { position: absolute; z-index: 2; top: 20px; left: 20px; display: grid; place-items: center; width: 42px; height: 42px; color: var(--text); background: var(--glass); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.scene-pause:hover { border-color: var(--text); }
+
+.gate { position: relative; margin: 0; display: grid; align-items: center; justify-items: center; padding: 40px; overflow-y: auto; background: radial-gradient(120% 60% at 100% 0, #14374b, transparent 70%), #0a1a27; border-left: 1px solid var(--line); }
+.gate .login { width: 100%; max-width: 380px; margin: 0; gap: 20px; }
+.gate .login > * { animation: rise .6s cubic-bezier(.2, .7, .2, 1) backwards; }
+.gate .login > :nth-child(2) { animation-delay: .07s; }
+.gate .login > :nth-child(3) { animation-delay: .14s; }
+.gate .login > :nth-child(4) { animation-delay: .21s; }
+.gate .login > :nth-child(n + 5) { animation-delay: .28s; }
+@keyframes rise { from { opacity: 0; translate: 0 18px; } }
+.gate .brand { margin-bottom: 20px; }
+.gate .brand img { height: 46px; max-width: 200px; }
+.gate h1 { font-size: 2.125rem; margin: 0 0 6px; }
+.gate .muted { margin: 0; }
+.gate .field { display: grid; gap: 4px; }
+.gate .field small { color: #ffd58a; }
+.gate input { min-height: 52px; border-radius: 13px; background: rgb(0 0 0 / .25); transition: border-color .2s, box-shadow .2s; }
+.gate input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 28%, transparent); }
+.gate .with-icon > .lucide { top: 17px; transition: color .2s; }
+.gate .with-icon:focus-within > .lucide { color: var(--accent); }
+.gate .with-icon .icon-btn { position: absolute; right: 6px; top: 6px; }
+.gate .with-icon .icon-btn .lucide { position: static; color: inherit; }
+.gate .field input { padding-right: 52px; }
+.gate .btn.primary { min-height: 54px; border-radius: 13px; font-size: 1.0625rem; margin-top: 4px; }
+.gate .go { transition: translate .2s; }
+.gate .btn:hover .go { translate: 4px 0; }
+.gate .error { display: flex; gap: 8px; align-items: flex-start; animation: shake .4s; }
+.gate .error .lucide { margin-top: 3px; }
+.gate .help { font-size: .9375rem; }
+@keyframes shake { 20%, 60% { translate: -7px 0; } 40%, 80% { translate: 7px 0; } }
 .offline { margin-top: 0; }
 .immersive .offline { position: fixed; z-index: 4; left: 24px; bottom: 60px; max-width: 380px; margin: 0; color: var(--text); }
 
+@media (max-width: 1240px) {
+  .scene-text p { display: none; }
+  .scene-text h2 { margin-bottom: 14px; }
+  .scene-routes small { display: none; }
+  .scene-routes button { padding: 6px 12px 6px 6px; border-radius: 13px; font-size: .9375rem; gap: 8px; }
+  .scene-routes .tile { width: 30px; height: 30px; }
+}
 @media (max-width: 960px) {
   .home:not(.sign-in) { position: static; overflow: visible; }
   .home:not(.sign-in) .globe { position: sticky; inset: 0 0 auto; height: 66svh; }
+  .sign-in { grid-template-columns: 1fr; grid-template-rows: 34svh auto; overflow-y: auto; }
+  .scene-text { inset: auto 20px 16px; }
+  .scene-text h2 { font-size: 1.5rem; margin: 0; }
+  .scene-text p, .scene-routes { display: none; }
+  .scene-pause { top: 12px; left: 12px; }
+  .gate { align-items: start; overflow: visible; border: 0; padding: 28px 20px 32px; min-height: 66svh; }
+  .gate .brand { margin-bottom: 4px; }
   .hud { inset: 0 0 auto; height: 66svh; padding: 72px 16px 34px; gap: 10px; }
   .hud h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .stats { display: flex; width: 100%; gap: 6px; }
@@ -360,6 +417,8 @@ section.panel { padding: 20px 22px 24px; margin-top: 16px; }
 @media (prefers-reduced-motion: reduce) {
   .globe-label::after { animation: none; opacity: 0; }
   .globe-box, .chevron { transition: none !important; }
+  .gate .login > *, .gate .error { animation: none !important; }
+  .scene-pause { display: none; }
 }
 
 @media (max-width: 1100px) {
