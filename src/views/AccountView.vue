@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, CheckCircle2, Circle, Eye, EyeOff, Info, KeyRound, LoaderCircle, LogOut, UsersRound } from '@lucide/vue'
+import { Check, CheckCircle2, Circle, Eye, FileClock, EyeOff, Info, KeyRound, LoaderCircle, LogOut, UsersRound } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import { VERSION } from '../config'
 import { fileSize } from '../lib/files'
@@ -82,7 +82,8 @@ async function change() {
     <div class="side-by">
       <section class="panel">
         <h2><UsersRound />People with access</h2>
-        <p class="muted">They can all see, change and delete every job.</p>
+        <p class="muted">They can all see, change and delete every job. The history keeps who did what.</p>
+        <RouterLink to="/history" class="btn small"><FileClock />See the history</RouterLink>
         <p v-if="peopleError" class="error" role="alert">{{ peopleError }}</p>
         <p v-else-if="!people" class="muted" role="status"><LoaderCircle class="spin" /> Loading…</p>
         <ul v-else class="people"><li v-for="p in people" :key="p.user_id"><span class="avatar" aria-hidden="true">{{ initials(p.name) }}</span><strong>{{ p.name }}</strong><span v-if="p.user_id === session.userId" class="badge">You</span></li></ul>

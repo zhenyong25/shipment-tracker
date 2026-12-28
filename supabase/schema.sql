@@ -36,10 +36,39 @@ language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.staff where user_id = (select auth.uid()))
 $$;
 
--- The database fills these in itself, so the app can't get them wrong.
+-- The name of whoever is making a change.
+create or replace function private.who() returns text
+language sql stable security definer set search_path = '' as $$
+  select case when auth.uid() is null then 'Supabase dashboard'
+    else coalesce((select name from public.staff where user_id = auth.uid()), 'Someone not on the staff list') end
+$$;
+
+create or replace function private.list_of(value jsonb) returns jsonb
+language sql immutable set search_path = '' as $$ select case when jsonb_typeof(value) = 'array' then value else '[]' end $$;
+create or replace function private.object_of(value jsonb) returns jsonb
+language sql immutable set search_path = '' as $$ select case when jsonb_typeof(value) = 'object' then value else '{}' end $$;
+
+-- The database fills these in itself, so the app can't get them wrong, and nobody can use another person's name.
 create or replace function private.stamp_job() returns trigger
-language plpgsql set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
+declare
+  was jsonb := '{}';
 begin
+  if tg_op = 'UPDATE' then was := old.data; end if;
+  new.data := new.data - 'createdBy' || jsonb_build_object('updatedBy', private.who());
+  if tg_op = 'INSERT' then new.data := new.data || jsonb_build_object('createdBy', private.who());
+  elsif was ? 'createdBy' then new.data := new.data || jsonb_build_object('createdBy', was -> 'createdBy');
+  end if;
+  -- Who uploaded each PDF. For one that was already there, that stays as it was.
+  if jsonb_typeof(new.data -> 'files') = 'array' then
+    new.data := jsonb_set(new.data, '{files}', (
+      select coalesce(jsonb_agg(case
+        when o.value is null then f.value || jsonb_build_object('by', private.who())
+        when o.value ? 'by' then f.value || jsonb_build_object('by', o.value -> 'by')
+        else f.value - 'by' end order by f.n), '[]')
+      from jsonb_array_elements(new.data -> 'files') with ordinality f (value, n)
+      left join lateral (select x.value from jsonb_array_elements(private.list_of(was -> 'files')) x where x.value -> 'id' = f.value -> 'id' limit 1) o on true));
+  end if;
   if tg_op = 'UPDATE' then
     new.id := old.id;
     new.version := old.version + 1;
@@ -65,21 +94,136 @@ create or replace trigger stamp_job before insert or update on public.jobs
 create or replace trigger keep_deleted_job after delete on public.jobs
   for each row execute function private.keep_deleted_job();
 
+-- The history: who did what, and when. Only the triggers below write in it. Staff can read it, and nobody can change it through the app.
+create table if not exists public.history (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  user_id uuid,
+  -- Kept as it was at the time, also after someone has left.
+  user_name text not null,
+  about text not null check (about in ('job', 'company', 'staff')),
+  action text not null check (action in ('created', 'changed', 'deleted')),
+  job_id uuid,
+  job_no text,
+  job_type text,
+  -- A list of {path, from, to}. src/lib/history.ts puts it into words.
+  changes jsonb not null default '[]'
+);
+create index if not exists history_job on public.history (job_id, id desc);
+create index if not exists history_user on public.history (user_id, id desc);
+
+create or replace function private.share_of(share jsonb) returns jsonb
+language sql immutable set search_path = '' as $$
+  select case when jsonb_typeof(share) = 'object' then jsonb_build_object('since', share -> 'since', 'files',
+    (select coalesce(jsonb_agg(jsonb_build_object('label', f -> 'label', 'until', f -> 'until')), '[]') from jsonb_array_elements(private.list_of(share -> 'files')) f)) end
+$$;
+
+-- What is different between two versions of a job.
+create or replace function private.changes(was jsonb, now_is jsonb) returns jsonb
+language sql immutable set search_path = '' as $$
+  with parts (path, a, b) as (
+    -- Boxes, ticks and charges, one by one. An empty box is the same as none.
+    select jsonb_build_array(g, k), nullif(was -> g -> k, '""'), nullif(now_is -> g -> k, '""')
+    from unnest(array['fields', 'steps', 'docs', 'charges']) g,
+      lateral jsonb_object_keys(private.object_of(was -> g) || private.object_of(now_is -> g)) k
+    union all
+    -- Lists: what is gone, and what is new.
+    select jsonb_build_array(g),
+      (select jsonb_agg(x) from jsonb_array_elements(private.list_of(was -> g)) x where not exists (select 1 from jsonb_array_elements(private.list_of(now_is -> g)) y where y = x)),
+      (select jsonb_agg(x) from jsonb_array_elements(private.list_of(now_is -> g)) x where not exists (select 1 from jsonb_array_elements(private.list_of(was -> g)) y where y = x))
+    from unnest(array['files', 'invoices', 'containers', 'received']) g
+    union all
+    -- The tracking link, without the addresses themselves.
+    select '["share"]', private.share_of(was -> 'share'), private.share_of(now_is -> 'share')
+    union all
+    select jsonb_build_array(k), nullif(was -> k, '""'), nullif(now_is -> k, '""')
+    from jsonb_object_keys(was || now_is) k
+    where k not in ('fields', 'steps', 'docs', 'charges', 'files', 'invoices', 'containers', 'received', 'share', 'id', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy')
+  )
+  select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('path', path, 'from', a, 'to', b)) order by path), '[]') from parts where a is distinct from b
+$$;
+
+create or replace function private.record_job() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  job jsonb;
+  what jsonb := '[]';
+begin
+  if tg_op = 'DELETE' then job := old.data; else job := new.data; end if;
+  if tg_op = 'INSERT' then what := private.changes('{}', job); end if;
+  if tg_op = 'UPDATE' then
+    what := private.changes(old.data, job);
+    if what = '[]' then return null; end if;
+  end if;
+  insert into public.history (user_id, user_name, about, action, job_id, job_no, job_type, changes)
+  values (auth.uid(), private.who(), 'job', case tg_op when 'INSERT' then 'created' when 'UPDATE' then 'changed' else 'deleted' end,
+    (job ->> 'id')::uuid, job ->> 'jobNo', job ->> 'type', what);
+  return null;
+end $$;
+
+create or replace trigger record_job after insert or update or delete on public.jobs
+  for each row execute function private.record_job();
+
+-- For the letterhead and the staff list.
+create or replace function private.record_other() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  was jsonb := '{}';
+  now_is jsonb := '{}';
+  what jsonb;
+begin
+  if tg_op <> 'INSERT' then was := case when tg_argv[0] = 'company' then to_jsonb(old) -> 'data' else to_jsonb(old) - 'user_id' end; end if;
+  if tg_op <> 'DELETE' then now_is := case when tg_argv[0] = 'company' then to_jsonb(new) -> 'data' else to_jsonb(new) - 'user_id' end; end if;
+  what := private.changes(was, now_is);
+  if what <> '[]' then
+    insert into public.history (user_id, user_name, about, action, changes)
+    values (auth.uid(), private.who(), tg_argv[0], case tg_op when 'INSERT' then 'created' when 'UPDATE' then 'changed' else 'deleted' end, what);
+  end if;
+  return null;
+end $$;
+
+create or replace trigger record_staff after insert or update or delete on public.staff
+  for each row execute function private.record_other('staff');
+
+-- What is known from before the history began: who changed each job last, and who deleted one.
+do $$ begin
+  if not exists (select 1 from public.history where about = 'job') then
+    insert into public.history (at, user_id, user_name, about, action, job_id, job_no, job_type)
+    select x.at, x.by, coalesce(s.name, case when x.by is null then 'Unknown' else 'Someone who has left' end), 'job', x.action, x.id, x.data ->> 'jobNo', x.data ->> 'type'
+    from (select updated_at as at, updated_by as by, 'changed' as action, id, data from public.jobs
+      union all select deleted_at, deleted_by, 'deleted', id, data from private.deleted_jobs) x
+    left join public.staff s on s.user_id = x.by
+    order by x.at;
+  end if;
+end $$;
+
+-- Whether a PDF belongs to a job, or did when that job was deleted.
+create or replace function private.in_a_job(file_name text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.jobs where data -> 'files' @> jsonb_build_array(jsonb_build_object('id', replace(file_name, '.pdf', ''))))
+    or exists (select 1 from private.deleted_jobs where data -> 'files' @> jsonb_build_array(jsonb_build_object('id', replace(file_name, '.pdf', ''))))
+$$;
+
 -- Access: nobody without a login, and only staff with one.
 alter table public.staff enable row level security;
 alter table public.jobs enable row level security;
 alter table private.deleted_jobs enable row level security;
+alter table public.history enable row level security;
 
-revoke all on public.staff, public.jobs from public, anon, authenticated;
+revoke all on public.staff, public.jobs, public.history from public, anon, authenticated;
 revoke all on private.deleted_jobs from public, anon, authenticated;
 revoke all on all functions in schema private from public, anon, authenticated;
 grant usage on schema private to authenticated;
-grant execute on function private.is_staff() to authenticated;
-grant select on public.staff to authenticated;
+grant execute on function private.is_staff(), private.in_a_job(text) to authenticated;
+grant select on public.staff, public.history to authenticated;
 grant select, insert, update, delete on public.jobs to authenticated;
 
 drop policy if exists "Staff see the staff list" on public.staff;
 create policy "Staff see the staff list" on public.staff for select to authenticated
+  using ((select private.is_staff()));
+
+drop policy if exists "Staff read the history" on public.history;
+create policy "Staff read the history" on public.history for select to authenticated
   using ((select private.is_staff()));
 
 drop policy if exists "Staff manage jobs" on public.jobs;
@@ -97,6 +241,9 @@ grant select, insert, update on public.settings to authenticated;
 drop policy if exists "Staff manage settings" on public.settings;
 create policy "Staff manage settings" on public.settings for all to authenticated
   using ((select private.is_staff())) with check ((select private.is_staff()));
+
+create or replace trigger record_company after insert or update or delete on public.settings
+  for each row execute function private.record_other('company');
 
 -- What anyone with a job's tracking link sees, without a login. Only what is named here ever leaves the database this way.
 -- src/lib/tracking.ts builds the same thing: change both together.
@@ -136,5 +283,6 @@ create policy "Staff add documents" on storage.objects for insert to authenticat
   with check (bucket_id = 'documents' and (select private.is_staff()));
 
 drop policy if exists "Staff delete documents" on storage.objects;
+-- Only after it is taken off its job, so that the history always has who did it.
 create policy "Staff delete documents" on storage.objects for delete to authenticated
-  using (bucket_id = 'documents' and (select private.is_staff()));
+  using (bucket_id = 'documents' and (select private.is_staff()) and not private.in_a_job(name));

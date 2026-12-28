@@ -59,6 +59,9 @@ export interface Job {
   received?: ReceivedDoc[]
   /** PDFs in the file storage. */
   files?: StoredFile[]
+  /** Who opened the job, and who changed it last. The database fills these in. */
+  createdBy?: string
+  updatedBy?: string
   /** The tracking link for the customer. */
   share?: Share
 }
