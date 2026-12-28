@@ -3,7 +3,7 @@ import { Globe2, Minus, Plus } from '@lucide/vue'
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { Globe, type GlobeVoyage, type Inset } from '../lib/globe'
 
-const props = withDefaults(defineProps<{ voyages?: GlobeVoyage[]; selected?: string | null; inset?: Inset; tools?: boolean }>(), { voyages: () => [], selected: null })
+const props = withDefaults(defineProps<{ voyages?: GlobeVoyage[]; selected?: string | null; inset?: Inset; tools?: boolean; /** Example routes with craft that keep moving. */ tour?: 'playing' | 'paused'; /** Moves in on Malaysia. */ close?: boolean }>(), { voyages: () => [], selected: null })
 const emit = defineEmits<{ select: [id: string | null] }>()
 const box = ref<HTMLElement>()
 const globe = shallowRef<Globe>()
@@ -18,11 +18,14 @@ onMounted(() => {
     return
   }
   if (props.inset) globe.value.setInset(props.inset)
+  if (props.tour) globe.value.setTour(props.tour === 'paused')
   globe.value.setVoyages(props.voyages)
   globe.value.select(props.selected)
 })
 onBeforeUnmount(() => globe.value?.dispose())
 watch(() => props.inset, (inset) => inset && globe.value?.setInset(inset))
+watch(() => props.tour, (tour) => tour && globe.value?.setTour(tour === 'paused'))
+watch(() => props.close, (close) => globe.value?.approach(!!close))
 watch(() => props.voyages, (voyages) => globe.value?.setVoyages(voyages))
 watch(() => [props.selected, props.voyages.some((v) => v.id === props.selected), props.voyages.map((v) => v.id).join()] as const, () => globe.value?.select(props.selected))
 </script>
