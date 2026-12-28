@@ -108,3 +108,17 @@ it('runs an import job through its own steps', async () => {
   await store.update(id, (j) => { removeInvoice(j, 'A2'); removeInvoice(j, 'T1') })
   expect(Object.keys(store.byId(id)!.steps)).toEqual(['im_transport'])
 })
+
+it('dates export steps by the booking and the invoices, and keeps the day the haulier was arranged', async () => {
+  const store = freshStore()
+  const id = await store.create('sea_export', 'J1', (j) => applyBooking(j, { bookingNo: 'BK1' }, 'b.pdf', '2030-01-02'))
+  const steps = () => store.byId(id)!.steps
+  expect(steps()).toEqual({ booking: '2030-01-02', job_sheet: '2030-01-02' })
+  await store.update(id, (j) => { j.steps.haulier = '2030-01-03'; j.steps.carrier_invoice = '2030-02-01' })
+  await store.update(id, (j) => applyInvoice(j, invoice()))
+  await store.update(id, (j) => applyInvoice(j, { ...invoice('INV2'), date: '2030-01-09' }))
+  await store.update(id, (j) => applyInvoice(j, { ...invoice('H1'), kind: 'haulier', date: '2030-01-07' }))
+  expect(steps()).toEqual({ booking: '2030-01-02', job_sheet: '2030-01-02', haulier: '2030-01-03', carrier_invoice: '2030-01-09', haulier_invoice: '2030-01-07' })
+  await store.update(id, (j) => removeInvoice(j, 'INV2'))
+  expect(steps().carrier_invoice).toBe('2030-01-05')
+})

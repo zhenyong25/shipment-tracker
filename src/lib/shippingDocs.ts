@@ -12,6 +12,8 @@ export interface ShippingDoc {
   docType: ShippingDocType
   /** The document's own number. */
   refNo: string
+  /** The date printed on the document as its own, or empty. */
+  date: string
   blNo: string
   fields: Record<string, string>
   containers: string[]
@@ -60,13 +62,14 @@ function parseBl(items: TextItem[]): ShippingDoc {
   const vessel = valueUnder(items, /^VESSEL$/, 0, 130)
   const voyage = firstPart(valueUnder(items, /^VOYAGE NUMBER$/, 480, 620))
   const blNo = valueUnder(items, /^(WAYBILL|BILL OF LADING) NUMBER$/, 480, 620)
+  const shippedOn = shipped ? toIsoDate(rowAt(items, shipped.y, 2).map((i) => i.text).join(' ')) : ''
   return {
-    kind: 'shipping', docType: 'bl', refNo: blNo, blNo, containers: rows.map((r) => r.no),
+    kind: 'shipping', docType: 'bl', refNo: blNo, date: toIsoDate(valueOf(items, /^PLACE AND DATE OF ISSUE/i)) || shippedOn, blNo, containers: rows.map((r) => r.no),
     fields: withoutBlanks({
       vessel: [vessel, voyage].filter(Boolean).join(' / '),
       pol: valueUnder(items, /^PORT OF LOADING$/, 130, 280),
       pod: valueUnder(items, /^PORT OF DISCHARGE$/, 280, 430),
-      etdPol: shipped ? toIsoDate(rowAt(items, shipped.y, 2).map((i) => i.text).join(' ')) : '',
+      etdPol: shippedOn,
       carrier: valueOf(items, /^CARRIER:/),
       shipper: valueUnder(items, /^SHIPPER$/, 0, 280),
       consignee: valueUnder(items, /^CONSIGNEE$/, 0, 280),
@@ -88,8 +91,11 @@ function parseNoa(items: TextItem[]): ShippingDoc {
   })
   const vesselRow = /^VESSEL \/ VOY-NO/
   const blNo = cell(/^B\/L-NO/, 0)
+  // The notice's own date has no label. It stands by itself above the vessel.
+  const vesselY = items.find((i) => vesselRow.test(i.text))?.y ?? Infinity
+  const issued = items.find((i) => i.y > vesselY + 10 && /^\d{1,2}-[A-Z]{3}-\d{2,4}$/i.test(i.text.trim()))
   return {
-    kind: 'shipping', docType: 'noa', refNo: blNo, blNo, containers: rows.map((r) => r.no),
+    kind: 'shipping', docType: 'noa', refNo: blNo, date: toIsoDate(issued?.text ?? ''), blNo, containers: rows.map((r) => r.no),
     fields: withoutBlanks({
       etaPod: toIsoDate(cell(vesselRow, 2)),
       vessel: [cell(vesselRow, 0), cell(vesselRow, 1)].filter(Boolean).join(' / '),
@@ -118,15 +124,15 @@ function parseTradeDoc(items: TextItem[]) {
     originCountry: valueOf(items, /^Country of Origin/i),
     hsCode: valueOf(items, /^HS Code/i),
   }
-  return { refNo, totals, fields }
+  return { refNo, date: toIsoDate(valueOf(items, /^Date$/i)), totals, fields }
 }
 
 function parseCommercialInvoice(items: TextItem[]): ShippingDoc {
-  const { refNo, totals, fields } = parseTradeDoc(items)
+  const { refNo, date, totals, fields } = parseTradeDoc(items)
   const last = totals.at(-1)
   const currency = last && items.find((i) => /^[A-Z]{3}$/.test(i.text) && i.y > last.y && Math.abs(i.x - last.x) < 30)?.text
   return {
-    kind: 'shipping', docType: 'commercial_invoice', refNo, blNo: '', containers: [],
+    kind: 'shipping', docType: 'commercial_invoice', refNo, date, blNo: '', containers: [],
     fields: withoutBlanks({
       ...fields,
       term: valueOf(items, /^Trade Term/i).match(/\b[A-Z]{3}\b/)?.[0] ?? '',
@@ -136,13 +142,13 @@ function parseCommercialInvoice(items: TextItem[]): ShippingDoc {
 }
 
 function parsePackingList(items: TextItem[]): ShippingDoc {
-  const { refNo, totals, fields } = parseTradeDoc(items)
+  const { refNo, date, totals, fields } = parseTradeDoc(items)
   const under = (label: RegExp) => {
     const heading = items.find((i) => label.test(i.text))
     return heading ? totals.find((t) => Math.abs(t.x - heading.x) < 25)?.value : null
   }
   return {
-    kind: 'shipping', docType: 'packing_list', refNo, blNo: '', containers: [],
+    kind: 'shipping', docType: 'packing_list', refNo, date, blNo: '', containers: [],
     fields: withoutBlanks({
       ...fields,
       weight: withUnit(under(/^Gross Weight/i), 'KGS'),
@@ -161,7 +167,7 @@ function parseFormE(items: TextItem[]): ShippingDoc {
   const vessel = valueUnder(items, /^Vessel's name/i, 50, 300, 12)
   const voyage = vessel.match(/^(.*) (\S*\d\S*)$/)
   return {
-    kind: 'shipping', docType: 'form_e', refNo, blNo: '', containers: [],
+    kind: 'shipping', docType: 'form_e', refNo, date: '', blNo: '', containers: [],
     fields: withoutBlanks({
       formENo: refNo,
       supplierInvoiceNo: column.slice(0, Math.max(dateAt, 0)).join(''),

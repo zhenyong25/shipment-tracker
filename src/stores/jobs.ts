@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import { isShared } from '../config'
 import { files, localFiles, type StoredFile } from '../lib/files'
 import { jobDatabase, type JobDatabase, type JobRow } from '../lib/database'
-import { invoiceKind, newJob, toDateString, type Job, type SupplierInvoice } from '../lib/job'
+import { documentDate, invoiceKind, newJob, toDateString, type Job, type SupplierInvoice } from '../lib/job'
 import { INVOICE_STEPS, JOB_TYPES, type JobType } from '../lib/jobTypes'
 import type { ShippingDoc } from '../lib/shippingDocs'
 import { loadJobs, saveJobs } from '../lib/storage'
@@ -215,15 +215,25 @@ export function setupJobs(database?: JobDatabase) {
 export const useJobStore = defineStore('jobs', () => setupJobs(isShared ? jobDatabase : undefined))
 
 const today = () => toDateString(new Date())
-/** Ticks the steps that belong to this type of job, and leaves dates that are already there. */
-function tick(job: Job, steps: string[]) {
-  for (const { id } of JOB_TYPES[job.type].steps) if (steps.includes(id)) job.steps[id] ??= today()
+/**
+ * Ticks the steps that belong to this type of job, with the date of the document behind each one.
+ * A document's date replaces the date of a step it proves. Other steps keep the date they have.
+ */
+function tick(job: Job, steps: string[], proves = (_step: string) => true) {
+  for (const { id } of JOB_TYPES[job.type].steps) {
+    if (!steps.includes(id)) continue
+    const date = documentDate(job, id)
+    if (date && proves(id)) job.steps[id] = date
+    else job.steps[id] ??= date || today()
+  }
 }
+const isInvoiceStep = (step: string) => step.endsWith('_invoice')
 
 /** Puts a booking's details in the job. They replace what the job had. */
-export function applyBooking(job: Job, fields: Record<string, string>, fileName: string) {
+export function applyBooking(job: Job, fields: Record<string, string>, fileName: string, date = '') {
   Object.assign(job.fields, fields)
   job.bookingFile = fileName
+  job.bookingDate = date
   tick(job, ['booking', 'job_sheet', 'im_job_sheet'])
 }
 
@@ -239,7 +249,7 @@ export function applyInvoice(job: Job, invoice: SupplierInvoice, fields: Record<
   job.invoices.push(invoice)
   for (const [key, value] of Object.entries(fields)) job.fields[key] ||= value
   addContainers(job, containers)
-  tick(job, INVOICE_STEPS[invoiceKind(invoice)])
+  tick(job, INVOICE_STEPS[invoiceKind(invoice)], isInvoiceStep)
 }
 
 /** Adds a BL, arrival notice, packing list, Form E or commercial invoice to an import job. */
@@ -253,7 +263,7 @@ export function applyShippingDoc(job: Job, doc: ShippingDoc, fileName: string) {
   addContainers(job, doc.containers)
 
   const others = (job.received ?? []).filter((d) => d.type !== doc.docType || d.refNo !== doc.refNo)
-  job.received = [...others, { type: doc.docType, refNo: doc.refNo, fileName, date: today() }]
+  job.received = [...others, { type: doc.docType, refNo: doc.refNo, fileName, date: today(), docDate: doc.date }]
   const has = (type: ShippingDoc['docType']) => job.received!.some((d) => d.type === type)
   if (doc.docType === 'bl') tick(job, ['im_bl', 'im_job_sheet'])
   if (doc.docType === 'noa') tick(job, doc.fields.etaPod ? ['im_noa', 'im_eta'] : ['im_noa'])
@@ -265,9 +275,10 @@ export function removeInvoice(job: Job, invoiceNo: string) {
   if (!removed) return
   job.invoices = job.invoices.filter((i) => i !== removed)
   const kind = invoiceKind(removed)
-  if (job.invoices.some((i) => invoiceKind(i) === kind)) return
+  const steps = INVOICE_STEPS[kind].filter(isInvoiceStep)
+  if (job.invoices.some((i) => invoiceKind(i) === kind)) return tick(job, steps.filter((s) => job.steps[s]))
   // Only the "invoice received" steps are undone. The work itself still happened.
-  for (const step of INVOICE_STEPS[kind]) if (step.endsWith('_invoice')) delete job.steps[step]
+  for (const step of steps) delete job.steps[step]
 }
 
 /** Lists a PDF in the job. The same one is only listed once. */

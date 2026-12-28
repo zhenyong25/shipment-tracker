@@ -8,6 +8,7 @@ const at = (x: number, y: number, text: string): TextItem => ({ x, y, text })
 
 const booking = (closing = ''): TextItem[] => [
   at(55, 745, 'Booking Confirmation'),
+  at(316, 721, 'B/K Date'), at(373, 721, '2030-01-02'),
   at(67, 673, 'Booking No'), at(127, 673, 'SNKO000000000001'), at(327, 673, 'PIC'), at(373, 679, 'SOMEONE /'),
   at(67, 632, 'Commodity'), at(127, 632, 'TEST GOODS'),
   at(60, 593, 'VSL Name/Voy'), at(127, 593, 'DEMO VESSEL // 100E'),
@@ -42,6 +43,7 @@ describe('booking confirmation', () => {
       pol: 'PORT KLANG (WEST), MALAYSIA', pod: 'QINGDAO, CHINA', volume: "20'x2",
     })
     expect(doc.missing).toContain('Container closing')
+    expect(doc.date).toBe('2030-01-02')
   })
 
   it('reads the closing time, or reports text it cannot turn into a date', () => {

@@ -68,10 +68,12 @@ function compare(id: string, value: string): { text: string; bad: boolean } | un
   const replaces = doc?.kind === 'booking' || (doc?.kind === 'shipping' && doc.docType === 'noa' && id === 'etaPod')
   return { text: `${replaces ? 'Replaces' : 'Different. Job keeps'}: ${/^\d{4}-\d{2}-\d{2}$/.test(old) ? formatDate(old) : old}`, bad: true }
 }
-const facts = computed(() => (doc ? Object.entries(doc.fields).map(([id, value]) => ({
+const facts = computed(() => (doc ? [
+  ...(doc.kind !== 'invoice' && doc.date ? [{ id: 'date', label: 'Document date', note: undefined, value: formatDate(doc.date) }] : []),
+  ...Object.entries(doc.fields).map(([id, value]) => ({
   id, label: fieldLabel(type.value, id), note: compare(id, value),
   value: /^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDate(value) : value.replace(/(\d)T(\d)/, '$1 $2'),
-})) : []))
+  }))] : []))
 
 const kindsIn = (group: FileGroup) => (Object.keys(FILE_KINDS) as FileKind[]).filter((k) => FILE_KINDS[k].group === group)
 
@@ -92,7 +94,7 @@ async function save() {
     // A job opened from its invoice takes the BL number from it.
     const change = (job: Job) => {
       if (fill.value && doc) {
-        if (doc.kind === 'booking') applyBooking(job, doc.fields, props.file.name)
+        if (doc.kind === 'booking') applyBooking(job, doc.fields, props.file.name, doc.date)
         else if (doc.kind === 'shipping') applyShippingDoc(job, doc, props.file.name)
         else {
           const lines = doc.lines.map((l, i) => ({ ...l, chargeId: picks.value[i]!.chargeId }))
