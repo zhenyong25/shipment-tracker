@@ -41,14 +41,15 @@ a { color: var(--accent); }
 .topbar.over { position: fixed; inset: 0 0 auto; color: var(--text); background: linear-gradient(rgb(3 10 18 / .8), transparent); border: 0; backdrop-filter: none; pointer-events: none; }
 .topbar.over a, .topbar.over .saving { pointer-events: auto; }
 .topbar.over .topbar-in { padding-inline: 24px; }
-.topbar-in { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding-block: 12px; }
+.topbar-in { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-block: 12px; }
+.topbar nav { white-space: nowrap; }
 .brand-link { color: inherit; text-decoration: none; }
 .brand { display: inline-flex; align-items: center; gap: 12px; color: var(--text); }
 .brand strong { font-size: 1.625rem; font-weight: 850; letter-spacing: -.03em; line-height: 1; }
 .brand img { height: 36px; width: auto; max-width: 160px; object-fit: contain; display: block; }
 .brand-sub { font-size: .875rem; line-height: 1.2; color: var(--muted); padding-left: 12px; border-left: 1px solid var(--line); }
 nav { display: flex; gap: 4px; margin-right: auto; }
-.topbar nav a { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); text-decoration: none; padding: 8px 14px; border-radius: 99px; font-weight: 550; }
+.topbar nav a { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); text-decoration: none; padding: 8px 12px; border-radius: 99px; font-weight: 550; }
 .topbar nav a:hover { color: var(--text); background: color-mix(in srgb, var(--stage-bg) 55%, transparent); }
 .topbar nav a.router-link-exact-active { color: var(--accent); background: var(--stage-bg); font-weight: 650; }
 .saving { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .9375rem; }
@@ -561,6 +562,31 @@ main.wrap:has(.desk) { max-width: 1760px; }
 .make-plain { margin: 4px 0 0; white-space: pre-line; }
 .make .save-bar { align-items: center; margin-top: 0; } .make .save-bar .did { flex: 1 0 100%; margin: 0; }
 
+/* The tracking link */
+.share { width: min(560px, calc(100vw - 24px)); }
+.share-link { display: flex; gap: 8px; margin: 12px 0 8px; }
+.share-since { margin: 0 0 12px; font-size: .9375rem; color: var(--muted); } .share-since a { display: inline-flex; align-items: center; gap: 5px; }
+.share-files { margin: 16px 0; padding: 0; border: 0; } .share-files legend { font-weight: 650; margin-bottom: 6px; } .share-files .check { padding: 5px 0; } .share-files .muted { margin: 8px 0 0; font-size: .875rem; }
+.follow { max-width: 980px; margin: 0 auto; } .follow header { margin-bottom: 24px; }
+.follow-hero { margin: 0; padding: 30px 32px; border-radius: 22px; color: #e6eff2; background: radial-gradient(120% 160% at 85% 0, #14566b, #0a2433 60%, #071a26); box-shadow: 0 16px 40px rgb(3 20 30 / .25); }
+.follow-hero p { margin: 0 0 4px; color: #a9c3cd; } .follow-hero small { color: #a9c3cd; }
+.follow-hero h1 { font-size: clamp(1.75rem, 5vw, 2.75rem); margin: 0; }
+.follow-line { position: relative; height: 6px; margin: 42px 16px 26px; border-radius: 3px; background: rgb(255 255 255 / .18); }
+.follow-line i { display: block; height: 100%; border-radius: 3px; background: #6fd0e0; }
+.follow-line .lucide { position: absolute; top: 50%; translate: -50% -50%; width: 38px; height: 38px; padding: 8px; border-radius: 50%; color: #06222b; background: #6fd0e0; box-shadow: 0 0 0 7px rgb(111 208 224 / .22); }
+.follow-ends { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; }
+.follow-ends div { display: grid; overflow-wrap: anywhere; } .follow-ends div:last-child { text-align: right; } .follow-ends strong { font-size: 1.1875rem; } .follow-ends span { color: #a9c3cd; }
+.follow-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
+.follow-steps { list-style: none; margin: 12px 0 0; padding: 0; }
+.follow-steps li { position: relative; display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 12px; padding: 9px 0; color: var(--muted); } .follow-steps li strong { font-weight: 500; }
+.follow-steps li > span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--field); background: var(--surface); z-index: 1; } .follow-steps li > span .lucide { width: 14px; height: 14px; stroke-width: 3; }
+.follow-steps li + li::before { content: ''; position: absolute; left: 12px; top: -12px; height: 24px; width: 2px; background: var(--line); }
+.follow-steps .done { color: var(--text); } .follow-steps .done strong { font-weight: 650; } .follow-steps .done > span { color: var(--surface); background: var(--done); border-color: var(--done); } .follow-steps .done + .done::before { background: var(--done) !important; }
+.follow-facts { margin: 10px 0 0; display: grid; gap: 8px; } .follow-facts div { display: flex; justify-content: space-between; gap: 16px; } .follow-facts dt { color: var(--muted); } .follow-facts dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.follow-boxes, .follow-files { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; } .follow-boxes li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 9px; background: var(--stage-bg); font-weight: 600; font-size: .9375rem; }
+.follow-files { display: grid; } .follow-files a { display: flex; align-items: center; gap: 8px; padding: 8px 0; font-weight: 600; }
+.follow-contact { margin: 6px 0 0; white-space: pre-line; }
+
 /* Today, free time and finding jobs */
 .today-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .today-kinds button { --kind: var(--accent); display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; font: inherit; text-align: left; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 16px 18px; cursor: pointer; transition: border-color .15s; }
@@ -686,7 +712,10 @@ a.avatar:hover, a.avatar.router-link-exact-active { border-color: var(--accent);
   /* The steps wrap, so a line between them would point the wrong way. */
   .pipeline li + li::before { display: none; }
 }
-@media (max-width: 1240px) { .find-text, .find kbd { display: none; } .topbar .brand-sub { display: none; } .topbar nav a { padding-inline: 11px; } .topbar-in { column-gap: 16px; } }
+@media (max-width: 1320px) { .find-text, .find kbd { display: none; } .topbar .brand-sub { display: none; } .topbar nav a { padding-inline: 11px; } .topbar-in { column-gap: 14px; } }
+@media (max-width: 1080px) { .topbar .long { display: none; } }
+@media (max-width: 1000px) { .topbar nav a { padding-inline: 8px; } }
+@media (min-width: 721px) and (max-width: 840px), (max-width: 360px) { .topbar .btn.primary span { display: none; } }
 @media (min-width: 721px) and (max-width: 960px) { .topbar nav .lucide { display: none; } .topbar nav a { padding-inline: 7px !important; } .money-list :is(th, td):nth-child(3) { display: none; } }
 @media (max-width: 960px) { .make { grid-template-columns: minmax(0, 1fr); } .make .preview { position: static; } .long { display: none; } .topbar-in { column-gap: 10px; } .topbar nav a { padding-inline: 9px; } .money-list th, .money-list td { padding-inline: 8px; } .bars th:first-child { min-width: 200px; } .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .todo { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 720px) {
@@ -713,6 +742,7 @@ a.avatar:hover, a.avatar.router-link-exact-active { border-color: var(--accent);
   .details { padding: 16px 16px 0; }
   .save-bar { margin-inline: -16px; padding-inline: 16px; }
   .make > .panel { padding: 0 16px; }
+  .follow-grid { grid-template-columns: minmax(0, 1fr); } .follow-hero { padding: 24px 20px; }
   .files li { flex-wrap: wrap; gap: 6px 12px; }
   .files .file-tools { margin-left: 46px; }
   .stages li + li::before { width: 12px; margin-left: 6px; }

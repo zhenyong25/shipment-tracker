@@ -20,12 +20,16 @@ const route = useRoute()
 const session = isShared ? useSessionStore() : undefined
 const inside = computed(() => !session || (!!session.userId && store.loaded))
 watch(inside, (is) => { if (is) fixOldDates(store) }, { immediate: true })
+/** Pages that anyone may see, without a login. The address is used until the router knows the page. */
+const openPage = computed(() => (route.matched.length ? !!route.meta.open : location.pathname.startsWith('/track/')))
 const signedOut = computed(() => !!session && session.ready && !session.userId)
 /** Pages where the globe fills the screen, with everything else on top of it. */
 const immersive = computed(() => signedOut.value || (inside.value && !!route.meta.immersive))
 </script>
 
 <template>
+  <main v-if="openPage" class="wrap"><RouterView v-slot="{ Component, route: shown }"><component :is="Component" :key="shown.path" /></RouterView></main>
+  <template v-else>
   <header v-if="!signedOut" class="topbar" :class="{ over: immersive }">
     <div class="topbar-in" :class="{ wrap: !immersive }">
       <RouterLink to="/" class="brand-link"><BrandMark /></RouterLink>
@@ -39,7 +43,7 @@ const immersive = computed(() => signedOut.value || (inside.value && !!route.met
         </nav>
         <span v-if="store.pending.length" class="saving" role="status"><LoaderCircle class="spin" />Saving…</span>
         <button type="button" class="btn find" aria-label="Find a job" title="Find a job (Ctrl K)" @click="searching = true"><Search /><span class="find-text">Find a job</span><kbd>/</kbd></button>
-        <RouterLink to="/upload" class="btn primary"><CloudUpload /><span>Upload<span class="long"> document</span></span></RouterLink>
+        <RouterLink to="/upload" aria-label="Upload document" class="btn primary"><CloudUpload /><span>Upload<span class="long"> document</span></span></RouterLink>
         <RouterLink v-if="session" to="/account" class="avatar" title="Account" aria-label="Account">{{ initials(session.name || session.email) }}</RouterLink>
       </template>
     </div>
@@ -57,4 +61,5 @@ const immersive = computed(() => signedOut.value || (inside.value && !!route.met
   <QuickSearch v-if="inside" />
   <DropAnywhere v-if="inside" />
   <ConfirmDialog />
+  </template>
 </template>

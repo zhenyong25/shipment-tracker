@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ArrowRight, Calculator, Check, CircleCheckBig, ClipboardList, FilePen, FolderOpen, RotateCcw, Trash2, TriangleAlert } from '@lucide/vue'
-import { computed } from 'vue'
+import { ArrowRight, Calculator, Check, CircleCheckBig, ClipboardList, FilePen, FolderOpen, Link2, RotateCcw, Trash2, TriangleAlert } from '@lucide/vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NotFoundView from './NotFoundView.vue'
 import CostingSheet from '../components/CostingSheet.vue'
@@ -9,6 +9,7 @@ import MoneyStrip from '../components/MoneyStrip.vue'
 import JobDocuments from '../components/JobDocuments.vue'
 import { customer, documentDate, dueLabel, formatDate, nextStep, progressLabel, toDateString, type Job } from '../lib/job'
 import { isImport, JOB_TYPES } from '../lib/jobTypes'
+import ShareDialog from '../components/ShareDialog.vue'
 import FreeBadge from '../components/FreeBadge.vue'
 import { urgentContainers } from '../lib/freeTime'
 import { OUTGOING, outgoingFor } from '../lib/outgoing'
@@ -23,6 +24,7 @@ const route = useRoute()
 const router = useRouter()
 
 const job = computed(() => store.byId(props.id))
+const sharing = ref(false)
 const urgent = computed(() => urgentContainers(job.value!).sort((a, b) => a.left - b.left)[0])
 const def = computed(() => JOB_TYPES[job.value!.type])
 const tab = computed(() => (['documents', 'costing'].includes(String(route.query.tab)) ? String(route.query.tab) : 'sheet'))
@@ -72,11 +74,13 @@ async function remove() {
         </div>
       </div>
       <div class="row">
+        <button type="button" class="btn" @click="sharing = true"><Link2 />{{ job.share ? 'Shared with customer' : 'Share with customer' }}</button>
         <button type="button" class="btn" @click="setCompleted(!job.completed)"><component :is="job.completed ? RotateCcw : CircleCheckBig" />{{ job.completed ? 'Reopen job' : 'Mark completed' }}</button>
         <button type="button" class="btn danger" @click="remove"><Trash2 />Delete</button>
       </div>
     </div>
 
+    <ShareDialog v-model:open="sharing" :job="job" />
     <MoneyStrip :job="job" />
 
     <ol v-if="def.steps.length" class="steps" :style="{ '--count': def.steps.length }">
