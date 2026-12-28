@@ -5,10 +5,10 @@ import { isAir, voyage, type VoyageState } from './voyage'
 
 /** A shipment with everything the home page shows about it. */
 export type Trip = ReturnType<typeof tripOf>
-export function tripOf(job: Job) {
+export function tripOf(job: Job, now = new Date()) {
   const { steps } = JOB_TYPES[job.type]
   const place = (key: string) => findPlace(job.fields[key], isAir(job))
-  return { job, trip: voyage(job), from: place('pol'), to: place('pod'), steps, done: steps.filter((s) => job.steps[s.id]).length, next: nextStep(job), late: dueLabel(job) }
+  return { job, trip: voyage(job, now), from: place('pol'), to: place('pod'), steps, done: steps.filter((s) => job.steps[s.id]).length, next: nextStep(job), late: dueLabel(job, now) }
 }
 export const isOnMap = (x: Trip) => !!x.from && !!x.to && x.from !== x.to
 
