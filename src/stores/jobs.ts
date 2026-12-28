@@ -305,4 +305,7 @@ export function removeInvoice(job: Job, invoiceNo: string) {
 export function addFile(job: Job, file: StoredFile) {
   if (!job.files?.some((f) => f.id === file.id || f.hash === file.hash)) job.files = [...(job.files ?? []), file]
 }
-export const removeFile = (job: Job, id: string) => { job.files = job.files?.filter((f) => f.id !== id) }
+export const removeFile = (job: Job, id: string) => { 
+  job.files = job.files?.filter((f) => f.id !== id)
+  if (job.share) job.share.files = job.share.files.filter((f) => f.id !== id)
+}

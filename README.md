@@ -8,6 +8,7 @@ Tracks freight forwarding jobs from quotation to billing. Built with Vue 3, Pini
 - Upload a shipping line or haulier invoice (PDF) to fill in the costing sheet
 - Enter scanned invoices by hand, against the same charge codes
 - Start the day with one list of what needs someone, and do most of it with one click
+- Give a customer a link to follow a job, without a login
 - Make the notice of arrival, shipping instruction and customer invoice as PDFs
 - Count down the free time of each import container
 - Find a job from any page by its container, BL or job number (press `/`)
@@ -77,7 +78,9 @@ How it works:
 - Only people on the staff list can see or change anything. All of them can see and change every job.
 - Other people's changes appear within about 30 seconds. If two people change the same job, both changes are kept;
   if they change the same box, the last one wins.
-- Uploaded PDFs are kept in the private storage bucket `documents`, up to 20 MB each. Only staff who are signed in can open them.
+- A job can be followed without a login only after someone makes a tracking link for it. The function `public.track` decides what such a link shows:
+  the route, dates, containers, progress and chosen documents, and the letterhead without the bank details. If you change it, change `src/lib/tracking.ts` too.
+- Uploaded PDFs are kept in the private storage bucket `documents`, up to 20 MB each. Only staff who are signed in can open them, except documents shared through a tracking link, for 60 days.
   Deleting a job doesn't delete its PDFs, so the project owner can still find them in the Supabase dashboard.
 - Deleted jobs are kept in the table `private.deleted_jobs`, which only the project owner can see.
 - The free plan has no automatic backups. Use a paid plan before relying on this for real work.

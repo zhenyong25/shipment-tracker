@@ -98,6 +98,29 @@ drop policy if exists "Staff manage settings" on public.settings;
 create policy "Staff manage settings" on public.settings for all to authenticated
   using ((select private.is_staff())) with check ((select private.is_staff()));
 
+-- What anyone with a job's tracking link sees, without a login. Only what is named here ever leaves the database this way.
+-- src/lib/tracking.ts builds the same thing: change both together.
+create unique index if not exists jobs_share_token on public.jobs ((data #>> '{share,token}')) where data #>> '{share,token}' is not null;
+
+create or replace function public.track(token text) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'jobNo', j.data -> 'jobNo', 'type', j.data -> 'type', 'completed', coalesce(j.data -> 'completed', 'false'),
+    'fields', (select coalesce(jsonb_object_agg(f.key, f.value), '{}') from jsonb_each(j.data -> 'fields') f
+      where f.key in ('vessel', 'pol', 'pod', 'etdPol', 'etaPod', 'mblNo', 'hblNo', 'bookingNo', 'volume')),
+    'steps', (select coalesce(jsonb_object_agg(s.key, s.value), '{}') from jsonb_each(j.data -> 'steps') s
+      where s.key in ('booking', 'haulier', 'si', 'bl', 'im_bl', 'im_noa', 'im_inv_pkl', 'im_k1', 'im_duty', 'im_transport')),
+    'containers', (select coalesce(jsonb_agg(c.value -> 'no'), '[]') from jsonb_array_elements(j.data -> 'containers') c where c.value ->> 'no' <> ''),
+    'files', (select coalesce(jsonb_agg(jsonb_build_object('label', d.value -> 'label', 'url', d.value -> 'url')), '[]')
+      from jsonb_array_elements(j.data #> '{share,files}') d where (d.value ->> 'until')::timestamptz > now()),
+    'company', coalesce((select jsonb_build_object('name', s.data -> 'name', 'details', s.data -> 'details') from public.settings s where s.id = 'company'), '{}')
+  )
+  from public.jobs j
+  where j.data #>> '{share,token}' = track.token and length(track.token) >= 32
+$$;
+revoke all on function public.track(text) from public;
+grant execute on function public.track(text) to anon, authenticated;
+
 -- The PDFs. Private: they can only be opened by staff who are signed in.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('documents', 'documents', false, 20971520, array['application/pdf'])

@@ -67,6 +67,8 @@ interface FileStore {
   put(id: string, file: Blob): Promise<void>
   get(id: string): Promise<Blob>
   remove(id: string): Promise<void>
+  /** An address that opens this file without a login, for a limited time. */
+  link(id: string, seconds: number): Promise<string>
 }
 
 const NOT_SET_UP = "File storage isn't set up yet. The person who manages this app has to run supabase/schema.sql in Supabase again."
@@ -93,6 +95,11 @@ const sharedFiles: FileStore = {
     const { error } = await bucket().remove([path(id)])
     if (error) throw explainFile(error)
   },
+  async link(id, seconds) {
+    const { data, error } = await bucket().createSignedUrl(path(id), seconds)
+    if (error) throw explainFile(error)
+    return data.signedUrl
+  },
 }
 
 /** Without a shared database, the PDFs stay in this browser too. */
@@ -117,6 +124,7 @@ export const localFiles: FileStore = {
     return file
   },
   remove: async (id) => { await inBrowser('readwrite', (s) => s.delete(id)) },
+  link: async () => { throw new Error('Files in this browser can\'t be shared.') },
 }
 
 export const files: FileStore = isShared ? sharedFiles : localFiles

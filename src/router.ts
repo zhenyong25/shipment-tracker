@@ -25,6 +25,7 @@ export const router = createRouter({
     { path: '/documents', component: DocumentsView, meta: { title: 'Documents' } },
     { path: '/money', component: MoneyView, meta: { title: 'Money' } },
     ...(isShared ? [{ path: '/account', component: AccountView, meta: { title: 'Account' } }] : []),
+    { path: '/track/:token', component: () => import('./views/TrackView.vue'), props: true, meta: { title: 'Your shipment', open: true } },
     { path: '/:path(.*)*', component: NotFoundView, meta: { title: 'Page not found' } },
   ],
   scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? undefined : { top: 0 }),
