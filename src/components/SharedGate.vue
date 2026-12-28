@@ -5,12 +5,14 @@ import { useRoute } from 'vue-router'
 import LoginView from '../views/LoginView.vue'
 import MoveJobs from './MoveJobs.vue'
 import { useJobStore } from '../stores/jobs'
+import { useRecordStore } from '../stores/records'
 import { useSessionStore } from '../stores/session'
 
 /** Shows the app only to signed-in staff, and keeps their jobs up to date. */
 const route = useRoute()
 const session = useSessionStore()
 const store = useJobStore()
+const records = useRecordStore()
 const access = ref<'checking' | 'staff' | 'none'>('checking')
 const error = ref('')
 const REFRESH_MS = 30_000
@@ -30,6 +32,7 @@ async function start() {
 }
 watch(() => session.userId, (id) => {
   store.clear()
+  records.clear()
   if (id) start()
 }, { immediate: true })
 

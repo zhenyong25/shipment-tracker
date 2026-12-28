@@ -797,7 +797,7 @@ a.avatar:hover, a.avatar.router-link-exact-active { border-color: var(--accent);
   .stats button { align-content: start; }
   /* The menu sits at the bottom, where a thumb reaches it. */
   .topbar { backdrop-filter: none; background: var(--surface); }
-  .topbar nav { position: fixed; inset: auto 0 0; z-index: 6; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; margin: 0; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); pointer-events: auto; }
+  .topbar nav { position: fixed; inset: auto 0 0; z-index: 6; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; margin: 0; padding: 6px 2px calc(6px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); pointer-events: auto; }
   .topbar nav a { flex-direction: column; gap: 2px; padding: 6px 0; font-size: .75rem; border-radius: 12px; }
   .topbar nav .lucide { width: 22px; height: 22px; }
   .find-text, .find kbd { display: none; }
@@ -842,3 +842,15 @@ a.avatar:hover, a.avatar.router-link-exact-active { border-color: var(--accent);
 .sums .sum-total { border: 0; font-weight: 700; } .gaps { margin: 0; padding-left: 20px; display: grid; gap: 5px; overflow-wrap: anywhere; } .gaps .lucide { width: 15px; height: 15px; margin-right: 5px; vertical-align: -.15em; }
 @media (max-width: 480px) { .panel .btn { white-space: normal; } }
 a.badge { text-decoration: none; } .panel > .head h2 { overflow-wrap: anywhere; min-width: 0; }
+
+/* Quotations and carrier rates */
+.price-lines td:first-child { display: grid; gap: 6px; min-width: 260px; } .price-lines td:first-child select { width: 100%; } .price-lines .loss { font-size: .875rem; }
+.offers { list-style: none; margin: 8px 0 0; padding: 0; } .offers li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 0; } .offers li + li { border-top: 1px solid var(--line); }
+.offers .fill { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; } .offers .sum { text-align: right; font-variant-numeric: tabular-nums; }
+.markup { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; } .markup label { display: grid; gap: 4px; font-size: .9375rem; } .markup input { width: 150px; }
+.quote-sums { margin-top: 16px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); } .quote-sums dd:not(.then) { font-size: 1.375rem; }
+.notes-box { display: grid; gap: 6px; } .quote-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; } .quote-bar .btn { white-space: normal; } .quote-pdf { margin-top: 36px; }
+.record-list .num { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) {
+  .record-list td[data-label] { display: flex; justify-content: space-between; gap: 14px; text-align: right; } .record-list td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: .875rem; text-align: left; flex: none; }
+}

@@ -15,7 +15,7 @@ const loadLogo = () => (logo ??= logoUrl ? fetch(logoUrl).then(async (r) => (r.o
 /** Writes a draft as an A4 PDF with real, searchable text. */
 export async function writePdf(d: Draft, company: Company): Promise<Blob> {
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
-  const title = OUTGOING[d.kind].title
+  const title = d.kind === 'quotation' ? 'QUOTATION' : OUTGOING[d.kind].title
   pdf.setProperties({ title: `${title} ${d.number}`, author: company.name })
   let y = 18
 
@@ -52,7 +52,7 @@ export async function writePdf(d: Draft, company: Company): Promise<Blob> {
   font(17, true)
   pdf.text(title, LEFT, y)
   font(10)
-  pdf.text(`${d.kind === 'invoice' ? 'Invoice no' : 'Reference'}: ${tidy(d.number)}`, RIGHT, y - 4, { align: 'right' })
+  pdf.text(`${{ invoice: 'Invoice no', quotation: 'Quotation no', arrival: 'Reference', si: 'Reference' }[d.kind]}: ${tidy(d.number)}`, RIGHT, y - 4, { align: 'right' })
   pdf.text(`Date: ${formatDate(d.date)}`, RIGHT, y + 1, { align: 'right' })
   y += 11
   font(8.5, false, GREY)

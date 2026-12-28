@@ -101,7 +101,7 @@ create table if not exists public.history (
   user_id uuid,
   -- Kept as it was at the time, also after someone has left.
   user_name text not null,
-  about text not null check (about in ('job', 'company', 'staff')),
+  about text not null,
   action text not null check (action in ('created', 'changed', 'deleted')),
   job_id uuid,
   job_no text,
@@ -109,6 +109,9 @@ create table if not exists public.history (
   -- A list of {path, from, to}. src/lib/history.ts puts it into words.
   changes jsonb not null default '[]'
 );
+-- Set apart from the table, so that running this again also updates an older one.
+alter table public.history drop constraint if exists history_about_check;
+alter table public.history add constraint history_about_check check (about in ('job', 'company', 'staff', 'quote', 'rate', 'customer'));
 create index if not exists history_job on public.history (job_id, id desc);
 create index if not exists history_user on public.history (user_id, id desc);
 
@@ -185,6 +188,57 @@ end $$;
 create or replace trigger record_staff after insert or update or delete on public.staff
   for each row execute function private.record_other('staff');
 
+-- Quotations, carrier rates and customers. Each is one row, like a job.
+create table if not exists public.records (
+  id uuid primary key,
+  kind text not null check (kind in ('quote', 'rate', 'customer')),
+  data jsonb not null,
+  version integer not null default 1,
+  constraint records_data_is_this_record check (jsonb_typeof(data) = 'object' and data ->> 'id' is not distinct from id::text)
+);
+create unique index if not exists records_quote_no on public.records (lower(btrim(data ->> 'no'))) where kind = 'quote';
+create unique index if not exists records_customer on public.records (lower(btrim(data ->> 'name'))) where kind = 'customer';
+
+create or replace function private.stamp_record() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  new.data := new.data - 'createdBy' || jsonb_build_object('updatedBy', private.who());
+  if tg_op = 'UPDATE' then
+    new.id := old.id;
+    new.kind := old.kind;
+    new.version := old.version + 1;
+    if old.data ? 'createdBy' then new.data := new.data || jsonb_build_object('createdBy', old.data -> 'createdBy'); end if;
+  else
+    new.version := 1;
+    new.data := new.data || jsonb_build_object('createdBy', private.who());
+  end if;
+  return new;
+end $$;
+create or replace trigger stamp_record before insert or update on public.records
+  for each row execute function private.stamp_record();
+
+create or replace function private.record_record() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  was jsonb := '{}';
+  now_is jsonb := '{}';
+  latest jsonb;
+  what jsonb;
+begin
+  if tg_op <> 'INSERT' then was := old.data; end if;
+  if tg_op <> 'DELETE' then now_is := new.data; end if;
+  latest := case when tg_op = 'DELETE' then was else now_is end;
+  what := private.changes(was, now_is);
+  if what <> '[]' then
+    insert into public.history (user_id, user_name, about, action, job_no, job_type, changes)
+    values (auth.uid(), private.who(), case when tg_op = 'DELETE' then old.kind else new.kind end, case tg_op when 'INSERT' then 'created' when 'UPDATE' then 'changed' else 'deleted' end,
+      coalesce(latest ->> 'no', latest ->> 'name', concat_ws(' ', latest ->> 'carrier', latest ->> 'pol', 'to', latest ->> 'pod')), latest ->> 'type', what);
+  end if;
+  return null;
+end $$;
+create or replace trigger record_record after insert or update or delete on public.records
+  for each row execute function private.record_record();
+
 -- What is known from before the history began: who changed each job last, and who deleted one.
 do $$ begin
   if not exists (select 1 from public.history where about = 'job') then
@@ -209,14 +263,15 @@ alter table public.staff enable row level security;
 alter table public.jobs enable row level security;
 alter table private.deleted_jobs enable row level security;
 alter table public.history enable row level security;
+alter table public.records enable row level security;
 
-revoke all on public.staff, public.jobs, public.history from public, anon, authenticated;
+revoke all on public.staff, public.jobs, public.history, public.records from public, anon, authenticated;
 revoke all on private.deleted_jobs from public, anon, authenticated;
 revoke all on all functions in schema private from public, anon, authenticated;
 grant usage on schema private to authenticated;
 grant execute on function private.is_staff(), private.in_a_job(text) to authenticated;
 grant select on public.staff, public.history to authenticated;
-grant select, insert, update, delete on public.jobs to authenticated;
+grant select, insert, update, delete on public.jobs, public.records to authenticated;
 
 drop policy if exists "Staff see the staff list" on public.staff;
 create policy "Staff see the staff list" on public.staff for select to authenticated
@@ -228,6 +283,10 @@ create policy "Staff read the history" on public.history for select to authentic
 
 drop policy if exists "Staff manage jobs" on public.jobs;
 create policy "Staff manage jobs" on public.jobs for all to authenticated
+  using ((select private.is_staff())) with check ((select private.is_staff()));
+
+drop policy if exists "Staff manage records" on public.records;
+create policy "Staff manage records" on public.records for all to authenticated
   using ((select private.is_staff())) with check ((select private.is_staff()));
 
 -- What is printed on the documents the company sends, such as its address and bank details.

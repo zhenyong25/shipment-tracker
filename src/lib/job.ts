@@ -60,6 +60,9 @@ export interface Job {
   /** When the containers came off the ship. Until it is known, the ETA is used. */
   dischargedOn?: string
   invoices: SupplierInvoice[]
+  /** The quotation it was made from. */
+  quoteId?: string
+  quoteNo?: string
   bookingFile?: string
   bookingDate?: string
   received?: ReceivedDoc[]

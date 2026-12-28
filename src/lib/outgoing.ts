@@ -17,7 +17,8 @@ export const outgoingFor = (j: Job): OutgoingKind[] => [...(hasVoyage(j) ? [isIm
 
 export interface Line { text: string; amount: number }
 export interface Draft {
-  kind: OutgoingKind
+  /** Quotations come before there is a job. */
+  kind: OutgoingKind | 'quotation'
   number: string
   date: string
   to: string

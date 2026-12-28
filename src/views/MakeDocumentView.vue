@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { ArrowLeft, Building2, Check, Download, FilePen, LoaderCircle, Save, Share2 } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
+import { ArrowLeft, Check, Download, FilePen, LoaderCircle, Save, Share2 } from '@lucide/vue'
+import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import NotFoundView from './NotFoundView.vue'
+import LetterheadForm from '../components/LetterheadForm.vue'
 import PdfView from '../components/PdfView.vue'
-import { company, companyShared, loadCompany, saveCompany } from '../lib/company'
-import { isShared } from '../config'
+import { company } from '../lib/company'
 import { files, saveToDevice, sha256, type StoredFile } from '../lib/files'
 import { money, toDateString, type Job } from '../lib/job'
 import { JOB_TYPES } from '../lib/jobTypes'
@@ -23,8 +23,6 @@ const def = OUTGOING[kind]
 const stopped = computed(() => (valid.value ? blocker(kind, job.value!) : ''))
 
 const form = reactive<Draft>(job.value && def ? draft(kind, job.value) : ({} as Draft))
-const letterhead = reactive({ ...company.value })
-const editing = ref(false)
 const error = ref('')
 const busy = ref('')
 const saved = ref(false)
@@ -55,26 +53,12 @@ watch([form, company], () => {
   clearTimeout(timer)
   timer = window.setTimeout(draw, 350)
 }, { deep: true })
-onMounted(async () => {
-  if (!valid.value) return
-  await loadCompany().catch((e) => (error.value = `The letterhead can't be loaded. ${(e as Error).message}`))
-  Object.assign(letterhead, company.value)
-  editing.value = !company.value.details
-  if (!stopped.value) draw()
-})
+/** The letterhead has loaded. */
+function ready() {
+  if (valid.value && !stopped.value) draw()
+}
 onBeforeUnmount(() => { clearTimeout(timer); round++ })
 
-async function saveLetterhead() {
-  busy.value = 'letterhead'
-  try {
-    await saveCompany({ ...letterhead })
-    editing.value = false
-  } catch (e) {
-    error.value = `The letterhead was not saved. ${(e as Error).message}`
-  } finally {
-    busy.value = ''
-  }
-}
 async function keep() {
   if (busy.value) return
   busy.value = 'keep'
@@ -119,17 +103,7 @@ const share = () => navigator.share({ files: [pdfFile()], title: fileName.value 
     <div v-else class="make">
       <form class="panel" @submit.prevent="keep">
         <section class="make-part">
-          <div class="make-head"><h2><Building2 />Letterhead</h2><button v-if="!editing" type="button" class="btn small" @click="editing = true">Change</button></div>
-          <template v-if="editing">
-            <div class="form make-form">
-              <label class="wide">Company name <input v-model="letterhead.name" maxlength="120" /></label>
-              <label class="wide">Address, registration number, phone and email <textarea v-model="letterhead.details" rows="3" maxlength="600" /></label>
-              <label v-if="kind === 'invoice'" class="wide">Payment details, printed on invoices <textarea v-model="letterhead.payment" rows="3" maxlength="600" placeholder="Bank, account number and payment terms" /></label>
-            </div>
-            <div class="row after"><button type="button" class="btn small primary" :disabled="!!busy" @click="saveLetterhead"><Check />Use this letterhead</button><button type="button" class="btn small" @click="editing = false">Cancel</button></div>
-          </template>
-          <p v-else class="muted make-plain">{{ company.name }}{{ company.details ? `\n${company.details}` : '' }}</p>
-          <p v-if="isShared && !companyShared" class="notice warn">Only kept in this browser. To share it with everyone, run supabase/schema.sql in Supabase again.</p>
+          <LetterheadForm :payment="kind === 'invoice'" @ready="ready" />
         </section>
         <section class="make-part">
           <h2><FilePen />Document</h2>

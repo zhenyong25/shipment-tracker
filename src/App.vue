@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleDollarSign, CloudUpload, FolderOpen, Globe2, LayoutList, ListTodo, LoaderCircle, Search, TriangleAlert, X } from '@lucide/vue'
+import { CircleDollarSign, CloudUpload, FileSpreadsheet, FolderOpen, Globe2, LayoutList, ListTodo, LoaderCircle, Search, TriangleAlert, X } from '@lucide/vue'
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import BrandMark from './components/BrandMark.vue'
@@ -38,6 +38,7 @@ const immersive = computed(() => signedOut.value || (inside.value && !!route.met
           <RouterLink to="/"><Globe2 />Globe</RouterLink>
           <RouterLink to="/today"><ListTodo />Today</RouterLink>
           <RouterLink to="/jobs"><LayoutList />Jobs</RouterLink>
+          <RouterLink to="/quotes"><FileSpreadsheet />Quotes</RouterLink>
           <RouterLink to="/documents"><FolderOpen />Documents</RouterLink>
           <RouterLink to="/money"><CircleDollarSign />Money</RouterLink>
         </nav>
