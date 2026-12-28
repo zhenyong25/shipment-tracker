@@ -843,6 +843,12 @@ a.avatar:hover, a.avatar.router-link-exact-active { border-color: var(--accent);
 @media (max-width: 480px) { .panel .btn { white-space: normal; } }
 a.badge { text-decoration: none; } .panel > .head h2 { overflow-wrap: anywhere; min-width: 0; }
 
+/* Six pages in the top bar, beside the search, upload and account buttons */
+.topbar:not(.over) :is(.find-text, .find kbd) { display: none; }
+@media (max-width: 1240px) { .topbar .long { display: none; } .topbar nav a { padding-inline: 8px; } .topbar-in { column-gap: 10px; } }
+@media (min-width: 721px) and (max-width: 1040px) { .topbar nav .lucide { display: none; } }
+@media (min-width: 721px) and (max-width: 840px) { .topbar nav a { padding-inline: 5px !important; font-size: .9375rem; } .topbar-in, .topbar.over .topbar-in { column-gap: 8px; } }
+
 /* Quotations and carrier rates */
 .price-lines td:first-child { display: grid; gap: 6px; min-width: 260px; } .price-lines td:first-child select { width: 100%; } .price-lines .loss { font-size: .875rem; }
 .offers { list-style: none; margin: 8px 0 0; padding: 0; } .offers li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 0; } .offers li + li { border-top: 1px solid var(--line); }
