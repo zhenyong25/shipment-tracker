@@ -1,31 +1,23 @@
 <script setup lang="ts">
-import { ArrowDownToLine, ArrowUpFromLine } from '@lucide/vue'
 import { computed } from 'vue'
-import { nextStep } from '../lib/job'
-import { EXPORT_STEPS, IMPORT_STEPS, JOB_TYPES } from '../lib/jobTypes'
+import { nextStep, type Job } from '../lib/job'
+import { STEPS_OF } from '../lib/jobKinds'
 import { stepIcon } from '../lib/icons'
-import { useJobStore } from '../stores/jobs'
 
-/** How many jobs wait for each step. Choosing a step filters the list. */
+/** The steps of one process, and how many jobs wait for each. Choosing a step filters the list. */
+const props = defineProps<{ kind: 'import' | 'export'; jobs: Job[] }>()
 const next = defineModel<string>({ required: true })
-const store = useJobStore()
-const active = computed(() => store.jobs.filter((j) => !j.completed))
-const waitingFor = (step: string) => active.value.filter((j) => nextStep(j)?.id === step).length
-const pipelines = computed(() =>
-  [
-    { kind: 'import', title: 'Imports by next step', icon: ArrowDownToLine, steps: IMPORT_STEPS },
-    { kind: 'export', title: 'Exports by next step', icon: ArrowUpFromLine, steps: EXPORT_STEPS },
-  ].filter((p) => active.value.some((j) => JOB_TYPES[j.type].steps === p.steps)),
-)
+const steps = computed(() => STEPS_OF[props.kind].map((s) => ({ ...s, waiting: props.jobs.filter((j) => !j.completed && nextStep(j)?.id === s.id).length })))
 </script>
 
 <template>
-  <section v-for="p in pipelines" :key="p.kind" class="pipe" :class="p.kind">
-    <h2><component :is="p.icon" />{{ p.title }}</h2>
-    <ol class="pipeline" :style="{ '--count': p.steps.length }">
-      <li v-for="s in p.steps" :key="s.id">
-        <button type="button" :class="{ zero: !waitingFor(s.id) }" :aria-pressed="next === s.id" @click="next = next === s.id ? '' : s.id">
-          <component :is="stepIcon(s.id)" /><strong>{{ waitingFor(s.id) }}</strong><span>{{ s.label }}</span>
+  <section class="pipe" :class="kind">
+    <h2>{{ kind === 'import' ? 'Import steps' : 'Export steps' }}</h2>
+    <p>The number is how many jobs are waiting for that step. Choose a step to see them.</p>
+    <ol class="pipeline" :style="{ '--count': steps.length }">
+      <li v-for="s in steps" :key="s.id">
+        <button type="button" :class="{ zero: !s.waiting }" :aria-pressed="next === s.id" :aria-label="`${s.label}: ${s.waiting} waiting`" @click="next = next === s.id ? '' : s.id">
+          <span class="node"><component :is="stepIcon(s.id)" /><b v-if="s.waiting">{{ s.waiting }}</b></span><span class="name">{{ s.label }}</span>
         </button>
       </li>
     </ol>

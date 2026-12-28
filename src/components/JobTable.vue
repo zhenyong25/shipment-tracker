@@ -13,7 +13,7 @@ const done = (j: Job) => JOB_TYPES[j.type].steps.filter((s) => j.steps[s.id]).le
 <template>
   <table class="list jobs">
     <thead>
-      <tr><th>Job</th><th>Customer</th><th>Vessel / flight</th><th>Route</th><th>ETD / ETA</th><th>Next</th></tr>
+      <tr><th>Job</th><th>Customer</th><th>Vessel / flight</th><th>Route</th><th>Date</th><th>Next</th></tr>
     </thead>
     <tbody>
       <tr v-for="j in jobs" :key="j.id">
