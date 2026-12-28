@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { ListFilter, Plus, Search, SearchX, X } from '@lucide/vue'
-import { computed } from 'vue'
+import { ArrowDownToLine, ArrowUpFromLine, ListFilter, Plus, Search, SearchX, Truck, X } from '@lucide/vue'
+import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import EmptyState from '../components/EmptyState.vue'
 import JobTable from '../components/JobTable.vue'
 import StepPipeline from '../components/StepPipeline.vue'
 import { matches, nextStep } from '../lib/job'
-import { EXPORT_STEPS, IMPORT_STEPS, JOB_TYPE_IDS, JOB_TYPES } from '../lib/jobTypes'
+import { kindOf, KINDS, pickKind, STEPS_OF, typesOf, type JobKind } from '../lib/jobKinds'
+import { JOB_TYPES } from '../lib/jobTypes'
 import { useJobStore } from '../stores/jobs'
 
 const store = useJobStore()
@@ -23,34 +24,51 @@ const search = queryParam('q')
 const type = queryParam('type')
 const next = queryParam('next')
 
+const LAST = 'shipment-tracker:jobs-shown'
+const LOOK = {
+  import: { label: 'Imports', icon: ArrowDownToLine }, export: { label: 'Exports', icon: ArrowUpFromLine }, other: { label: 'Transport and warehouse', icon: Truck },
+}
+const kind = computed(() => pickKind({ show: String(route.query.show), type: type.value, next: next.value }, localStorage.getItem(LAST), store.jobs))
+watch(kind, (k) => localStorage.setItem(LAST, k), { immediate: true })
+const ofKind = (k: JobKind) => store.sorted.filter((j) => kindOf(j) === k)
+const kinds = computed(() => KINDS.map((k) => ({ id: k, ...LOOK[k], count: ofKind(k).length })).filter((k) => k.id !== 'other' || k.count || kind.value === k.id))
+/** The other filters belong to one kind, so only the search is kept. */
+const show = (k: JobKind) => router.replace({ query: { q: search.value || undefined, show: k } })
+
+const inKind = computed(() => ofKind(kind.value))
 const results = computed(() =>
-  store.sorted.filter(
+  inKind.value.filter(
     (j) =>
       matches(j, search.value) &&
       (!type.value || j.type === type.value) &&
       (!next.value || (next.value === 'completed' ? j.completed : !j.completed && nextStep(j)?.id === next.value)),
   ),
 )
+/** A search may find jobs under another pill. */
+const elsewhere = computed(() => (search.value ? kinds.value.filter((k) => k.id !== kind.value).map((k) => ({ ...k, count: ofKind(k.id).filter((j) => matches(j, search.value)).length })).filter((k) => k.count) : []))
 </script>
 
 <template>
   <div class="head"><h1>Jobs</h1><RouterLink v-if="store.jobs.length" to="/jobs/new" class="btn"><Plus />New job</RouterLink></div>
   <EmptyState v-if="!store.jobs.length" />
   <template v-else>
-    <StepPipeline v-model="next" />
+    <div class="kinds" role="group" aria-label="Kind of job">
+      <button v-for="k in kinds" :key="k.id" type="button" :class="k.id" :aria-pressed="kind === k.id" @click="show(k.id)"><component :is="k.icon" />{{ k.label }} <span>{{ k.count }}</span></button>
+    </div>
+    <StepPipeline v-if="kind !== 'other'" v-model="next" :kind="kind" :jobs="inKind" />
     <div class="filters">
       <label class="grow">Search <span class="with-icon"><Search /><input v-model="search" type="search" placeholder="Job, booking, BL, container, customer or vessel" /></span></label>
       <label>Type
-        <select v-model="type"><option value="">All</option><option v-for="t in JOB_TYPE_IDS" :key="t" :value="t">{{ JOB_TYPES[t].label }}</option></select>
+        <select v-model="type"><option value="">All</option><option v-for="t in typesOf(kind)" :key="t" :value="t">{{ JOB_TYPES[t].label }}</option></select>
       </label>
       <label>Next step
         <select v-model="next"><option value="">All</option><option value="completed">Completed</option>
-          <optgroup label="Export"><option v-for="s in EXPORT_STEPS" :key="s.id" :value="s.id">{{ s.label }}</option></optgroup>
-          <optgroup label="Import"><option v-for="s in IMPORT_STEPS" :key="s.id" :value="s.id">{{ s.label }}</option></optgroup></select>
+          <option v-for="s in STEPS_OF[kind]" :key="s.id" :value="s.id">{{ s.label }}</option></select>
       </label>
     </div>
-    <div class="results"><p class="muted" role="status"><ListFilter />{{ results.length }} of {{ store.jobs.length }} shown</p><RouterLink v-if="search || type || next" to="/jobs" class="btn small"><X />Clear filters</RouterLink></div>
+    <div class="results"><p class="muted" role="status"><ListFilter />{{ results.length }} of {{ inKind.length }} shown</p><RouterLink v-if="search || type || next" :to="{ query: { show: kind } }" replace class="btn small"><X />Clear filters</RouterLink></div>
+    <p v-if="elsewhere.length" class="notice found">Also found: <button v-for="k in elsewhere" :key="k.id" type="button" class="btn small" @click="show(k.id)"><component :is="k.icon" />{{ k.count }} in {{ k.label }}</button></p>
     <JobTable v-if="results.length" :jobs="results" />
-    <div v-else class="empty"><span class="tile"><SearchX /></span><h2>No matches</h2><p>Try fewer words, or clear the filters above.</p></div>
+    <div v-else class="empty"><span class="tile"><SearchX /></span><template v-if="inKind.length"><h2>No matches</h2><p>Try fewer words, or clear the filters above.</p></template><template v-else><h2>No {{ LOOK[kind].label.toLowerCase() }} yet</h2><p>Upload a document or add a new job to start one.</p></template></div>
   </template>
 </template>

@@ -87,16 +87,27 @@ h2 { display: flex; align-items: center; gap: 8px; }
 
 .pipe { margin-top: 20px; }
 .pipe h2 { font-size: 1rem; }
-.pipe.import { --kind: var(--import); } .pipe.export { --kind: var(--export); }
-.pipe h2 > .lucide { color: var(--kind); }
-.pipeline { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); gap: 6px; }
-.pipeline button { display: grid; grid-template-columns: 1fr auto; align-items: center; align-content: start; gap: 2px 6px; width: 100%; height: 100%; padding: 10px; font: inherit; text-align: left; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; transition: border-color .15s, background .15s; }
-.pipeline button:hover { border-color: var(--kind); }
-.pipeline button[aria-pressed='true'] { border-color: var(--kind); background: color-mix(in srgb, var(--kind) 14%, var(--surface)); }
-.pipeline .lucide { grid-column: 2; grid-row: 1; color: var(--kind); }
-.pipeline strong { grid-column: 1; grid-row: 1; font-size: 1.5rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.pipeline span { grid-column: 1 / -1; overflow-wrap: anywhere; font-size: .875rem; line-height: 1.3; color: var(--muted); }
-.pipeline .zero strong, .pipeline .zero .lucide { color: var(--muted); opacity: .65; }
+.kinds { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 5px; margin-bottom: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 99px; box-shadow: var(--shadow); }
+.kinds button { --kind: var(--accent); display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 20px; font: inherit; font-weight: 650; color: var(--muted); background: none; border: 0; border-radius: 99px; cursor: pointer; transition: background .15s, color .15s; }
+.kinds .import, .pipe.import { --kind: var(--import); } .kinds .export, .pipe.export { --kind: var(--export); }
+.kinds button:hover { color: var(--text); background: var(--stage-bg); }
+.kinds button[aria-pressed='true'] { color: var(--on-accent); background: var(--kind); }
+.kinds span { min-width: 26px; padding: 1px 8px; border-radius: 99px; font-size: .875rem; text-align: center; font-variant-numeric: tabular-nums; background: var(--stage-bg); color: var(--text); }
+.kinds [aria-pressed='true'] span { background: rgb(255 255 255 / .92); color: #10252f; }
+.pipe { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: 18px 16px 12px; }
+.pipe h2 { margin: 0 6px; }
+.pipe h2 + p { margin: 2px 6px 0; color: var(--muted); font-size: .9375rem; }
+.pipeline { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); }
+.pipeline li { position: relative; }
+.pipeline li + li::before { content: ''; position: absolute; top: 31px; left: calc(-50% + 23px); width: calc(100% - 46px); height: 2px; background: var(--line); }
+.pipeline button { position: relative; display: grid; justify-items: center; align-content: start; gap: 8px; width: 100%; height: 100%; padding: 9px 4px 10px; font: inherit; color: var(--text); background: none; border: 1px solid transparent; border-radius: 14px; cursor: pointer; }
+.pipeline .node { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--on-accent); background: var(--kind); transition: box-shadow .15s; }
+.pipeline .node b { position: absolute; top: -6px; right: -9px; min-width: 24px; padding: 0 6px; border: 2px solid var(--kind); border-radius: 99px; font-size: .875rem; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; background: var(--surface); color: var(--text); }
+.pipeline .name { font-size: .875rem; font-weight: 650; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+.pipeline .zero .node { color: var(--muted); background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line); }
+.pipeline .zero .name { font-weight: 400; color: var(--muted); }
+.pipeline button:hover .node { box-shadow: 0 0 0 4px color-mix(in srgb, var(--kind) 25%, transparent); }
+.pipeline button[aria-pressed='true'] { border-color: var(--kind); background: color-mix(in srgb, var(--kind) 12%, var(--surface)); }
 
 .list { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); margin-top: 12px; }
 .list th { text-align: left; font-size: .875rem; color: var(--muted); font-weight: 600; }
@@ -139,7 +150,8 @@ input, select, textarea {
 .with-icon input { padding-left: 40px; }
 .results { display: flex; justify-content: space-between; align-items: center; min-height: 38px; }
 .results .muted { margin: 0; }
-.filters { margin-top: 28px; }
+.found { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.filters { margin-top: 24px; }
 .filters .grow { flex: 1 1 260px; }
 .form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 12px; }
 .form .row, .form .error, .form .wide { grid-column: 1 / -1; }
@@ -549,6 +561,8 @@ a.avatar:hover, a.avatar.router-link-exact-active { border-color: var(--accent);
 
 @media (max-width: 1100px) {
   .steps, .pipeline { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  /* The steps wrap, so a line between them would point the wrong way. */
+  .pipeline li + li::before { display: none; }
 }
 @media (max-width: 720px) {
   .desk { grid-template-columns: minmax(0, 1fr); }
@@ -577,8 +591,11 @@ a.avatar:hover, a.avatar.router-link-exact-active { border-color: var(--accent);
   .form { grid-template-columns: 1fr; }
   .types { grid-template-columns: 1fr 1fr; }
   .steps { grid-template-columns: repeat(3, 1fr); }
-  .pipeline { display: flex; overflow-x: auto; margin-inline: -20px; padding: 2px 20px 6px; scrollbar-width: none; }
-  .pipeline li { flex: 0 0 132px; }
+  .kinds { display: flex; border-radius: 28px; }
+  .kinds button { flex: 1 1 auto; justify-content: center; padding: 8px 12px; }
+  .pipe { padding: 16px 8px 8px; }
+  .pipeline { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pipeline .name { font-size: .8125rem; }
   .list, .list tbody { display: block; }
   .list thead { display: none; }
   .list tr { display: grid; gap: 4px; padding: 14px; border-bottom: 1px solid var(--line); }
