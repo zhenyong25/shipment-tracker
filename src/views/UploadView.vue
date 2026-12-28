@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { CHARGES } from '../lib/charges'
 import { parseDocument, suggestCharge, type ParsedDoc } from '../lib/documents'
 import { formatDate, money, sum } from '../lib/job'
-import { fieldLabel, JOB_TYPES, type JobType } from '../lib/jobTypes'
+import { fieldLabel, INVOICE_KINDS, JOB_TYPES, type JobType } from '../lib/jobTypes'
 import { readPdf } from '../lib/pdf'
 import { applyBooking, applyInvoice, useJobStore } from '../stores/jobs'
 
@@ -34,7 +34,8 @@ const differs = (id: string, value: string) => {
 }
 
 function suggestAll() {
-  picks.value = doc.value?.kind === 'invoice' ? doc.value.lines.map((l) => suggestCharge(type.value, l.name)) : []
+  const source = doc.value?.kind === 'invoice' ? doc.value.source : 'carrier'
+  picks.value = doc.value?.kind === 'invoice' ? doc.value.lines.map((l) => suggestCharge(type.value, l.name, source)) : []
 }
 
 async function open(file?: File) {
@@ -46,7 +47,7 @@ async function open(file?: File) {
     const parsed = parseDocument(await readPdf(file))
     doc.value = parsed
     fileName.value = file.name
-    newType.value = 'sea_export'
+    newType.value = parsed.kind === 'invoice' && parsed.direction === 'import' ? 'sea_import' : 'sea_export'
     jobNo.value = store.suggestJobNo(newType.value)
     target.value = matched.value?.id ?? 'new'
     suggestAll()
@@ -82,7 +83,7 @@ function apply() {
       const lines = d.lines.map((l, i) => ({ ...l, chargeId: picks.value[i]!.chargeId }))
       // A job opened from its invoice takes the BL number from it.
       const fields = targetJob.value ? d.fields : { ...d.fields, mblNo: d.blNo }
-      applyInvoice(job, { invoiceNo: d.invoiceNo, date: d.date, fileName: fileName.value, lines }, fields, d.containers)
+      applyInvoice(job, { kind: d.source, supplier: d.supplier, invoiceNo: d.invoiceNo, date: d.date, fileName: fileName.value, lines }, fields, d.containers)
     }
     let id = targetJob.value?.id
     if (id) store.update(id, change)
@@ -96,19 +97,19 @@ function apply() {
 
 <template>
   <h1>Upload document</h1>
-  <p class="muted">A booking confirmation fills in the job sheet. A shipping line invoice fills in the costing sheet. You check everything before it's saved.</p>
+  <p class="muted">A booking confirmation fills in the job sheet. A shipping line or haulier invoice fills in the costing sheet. You check everything before it's saved.</p>
 
   <label class="drop" :class="{ over: dragging }" @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="drop">
     <strong>{{ busy ? 'Reading…' : 'Choose a PDF or drop it here' }}</strong>
-    <span>It's read on this device and isn't sent anywhere. Sinokor documents only, so far.</span>
+    <span>It's read on this device and isn't sent anywhere. It can read Sinokor bookings and invoices, and Superb Logistics invoices. Scans have to be typed in, on the job's Costing page.</span>
     <input type="file" accept="application/pdf,.pdf" :disabled="busy" @change="choose" />
   </label>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
 
   <form v-if="doc" @submit.prevent="apply">
     <section>
-      <h2>{{ doc.kind === 'booking' ? `Booking ${blNo}` : `Invoice ${doc.invoiceNo}` }}</h2>
-      <p class="muted">{{ fileName }}<template v-if="doc.kind === 'invoice'"> · {{ formatDate(doc.date) }} · for BL {{ blNo || 'not found' }}</template></p>
+      <h2>{{ doc.kind === 'booking' ? `Booking ${blNo}` : `${INVOICE_KINDS[doc.source]} invoice ${doc.invoiceNo}` }}</h2>
+      <p class="muted">{{ fileName }}<template v-if="doc.kind === 'invoice'"> · {{ doc.supplier }} · {{ formatDate(doc.date) }} · for BL {{ blNo || 'not found' }}</template></p>
 
       <p v-if="duplicateOf" class="error" role="alert">This invoice is already in job {{ duplicateOf.jobNo }}, so it can't be added again.</p>
       <p v-else-if="matched" class="notice">Matches job <strong>{{ matched.jobNo }}</strong> by its booking or BL number.</p>
