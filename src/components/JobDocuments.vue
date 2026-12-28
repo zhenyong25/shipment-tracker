@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { CloudUpload, Container as ContainerIcon, FileCheck2, FileText, FolderOpen, ListChecks, Plus, Trash2 } from '@lucide/vue'
 import { computed } from 'vue'
+import FreeBadge from './FreeBadge.vue'
+import { freeFrom, freeTimes, hasFreeTime } from '../lib/freeTime'
 import FileList from './FileList.vue'
 import { docKey, formatDate, toDateString, type Container, type Job } from '../lib/job'
 import { JOB_TYPES } from '../lib/jobTypes'
@@ -12,6 +14,22 @@ const props = defineProps<{ job: Job; save: (change: (job: Job) => void) => void
 const withoutFile = computed(() => (props.job.received ?? []).filter((d) => !props.job.files?.some((f) => f.kind === d.type && f.refNo === d.refNo)))
 const def = computed(() => JOB_TYPES[props.job.type])
 
+const free = computed(() => freeTimes(props.job))
+const keys = ['no', 'seal', 'delivery', 'advise', 'place'] as const
+function setFreeDays(e: Event) {
+  const { value } = e.target as HTMLInputElement
+  props.save((job) => {
+    if (value === '') delete job.freeDays
+    else job.freeDays = Math.max(0, Math.round(Number(value)))
+  })
+}
+function setDischarged(e: Event) {
+  const { value } = e.target as HTMLInputElement
+  props.save((job) => {
+    if (value) job.dischargedOn = value
+    else delete job.dischargedOn
+  })
+}
 function toggle(key: string) {
   const done = !props.job.docs[key]
   props.save((job) => {
@@ -55,6 +73,33 @@ const removeContainer = (i: number) => changeContainer(i, (containers, at) => co
       </li>
     </ul>
   </section>
+  <section v-if="def.containerPlace">
+    <h2><ContainerIcon />Containers</h2>
+    <template v-if="hasFreeTime(job)">
+      <div class="form free-form">
+        <label>Free days from the shipping line <input type="number" min="0" max="365" step="1" v-saved-value="job.freeDays" @change="setFreeDays" /></label>
+        <label>Containers off the ship on <input type="date" v-saved-value="job.dischargedOn" @change="setDischarged" /></label>
+      </div>
+      <p class="muted"><template v-if="job.freeDays === undefined">Enter the free days to count down to demurrage and detention.</template><template v-else-if="!freeFrom(job)">Enter the ETA or the day off the ship to start the countdown.</template>
+        <template v-else>The last free day is {{ formatDate(free[0]?.last) || 'not known until a container is added' }}. {{ job.dischargedOn ? 'The day off the ship counts as day 1.' : 'Counted from the ETA until you enter the day off the ship.' }} Check the shipping line's own terms.</template></p>
+    </template>
+    <div v-if="job.containers.length" class="scroll">
+      <table class="costing">
+        <thead><tr><th>Container no</th><th>Seal no</th><th>Delivery</th><th>C/advise</th><th>{{ def.containerPlace }}</th><template v-if="hasFreeTime(job)"><th>Empty returned</th><th>Free time</th></template><th></th></tr></thead>
+        <tbody>
+          <tr v-for="(c, i) in job.containers" :key="i">
+            <td v-for="key in keys" :key="key">
+              <input v-saved-value="c[key]" :aria-label="`Container ${i + 1} ${key}`" @change="setContainer(i, key, $event)" />
+            </td>
+            <template v-if="hasFreeTime(job)"><td><input type="date" v-saved-value="c.returned" :aria-label="`Container ${c.no || i + 1} empty returned`" @change="setContainer(i, 'returned', $event)" /></td>
+              <td><FreeBadge v-if="free[i]" :time="free[i]!" /></td></template>
+            <td><button type="button" class="icon-btn danger" title="Remove" :aria-label="`Remove container ${c.no || i + 1}`" @click="removeContainer(i)"><Trash2 /></button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <button type="button" class="btn add" @click="addContainer"><Plus />Add container</button>
+  </section>
   <section v-if="def.checklist.length">
     <h2><ListChecks />Document checklist</h2>
     <div class="scroll">
@@ -71,22 +116,5 @@ const removeContainer = (i: number) => changeContainer(i, (containers, at) => co
         </tbody>
       </table>
     </div>
-  </section>
-  <section v-if="def.containerPlace">
-    <h2><ContainerIcon />Containers</h2>
-    <div v-if="job.containers.length" class="scroll">
-      <table class="costing">
-        <thead><tr><th>Container no</th><th>Seal no</th><th>Delivery</th><th>C/advise</th><th>{{ def.containerPlace }}</th><th></th></tr></thead>
-        <tbody>
-          <tr v-for="(c, i) in job.containers" :key="i">
-            <td v-for="key in (['no', 'seal', 'delivery', 'advise', 'place'] as const)" :key="key">
-              <input v-saved-value="c[key]" :aria-label="`Container ${i + 1} ${key}`" @change="setContainer(i, key, $event)" />
-            </td>
-            <td><button type="button" class="icon-btn danger" title="Remove" :aria-label="`Remove container ${c.no || i + 1}`" @click="removeContainer(i)"><Trash2 /></button></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <button type="button" class="btn add" @click="addContainer"><Plus />Add container</button>
   </section>
 </template>

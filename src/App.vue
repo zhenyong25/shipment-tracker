@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { CircleDollarSign, CloudUpload, FolderOpen, Globe2, LayoutList, LoaderCircle, Plus, TriangleAlert, X } from '@lucide/vue'
+import { CircleDollarSign, CloudUpload, FolderOpen, Globe2, LayoutList, ListTodo, LoaderCircle, Search, TriangleAlert, X } from '@lucide/vue'
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import BrandMark from './components/BrandMark.vue'
 import FileViewer from './components/FileViewer.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
+import QuickSearch from './components/QuickSearch.vue'
 import SharedGate from './components/SharedGate.vue'
 import { isShared } from './config'
 import { initials } from './lib/initials'
+import { searching } from './lib/search'
 import { fixOldDates } from './lib/oldDates'
 import { useJobStore } from './stores/jobs'
 import { useSessionStore } from './stores/session'
@@ -28,13 +30,14 @@ const immersive = computed(() => signedOut.value || (inside.value && !!route.met
       <RouterLink to="/" class="brand-link"><BrandMark /></RouterLink>
       <template v-if="inside">
         <nav aria-label="Main">
-          <RouterLink to="/"><Globe2 />Globe</RouterLink>
+          <RouterLink to="/"><ListTodo />Today</RouterLink>
+          <RouterLink to="/globe"><Globe2 />Globe</RouterLink>
           <RouterLink to="/jobs"><LayoutList />Jobs</RouterLink>
           <RouterLink to="/documents"><FolderOpen />Documents</RouterLink>
           <RouterLink to="/money"><CircleDollarSign />Money</RouterLink>
-          <RouterLink to="/jobs/new" class="add-job"><Plus />New job</RouterLink>
         </nav>
         <span v-if="store.pending.length" class="saving" role="status"><LoaderCircle class="spin" />Saving…</span>
+        <button type="button" class="btn find" aria-label="Find a job" title="Find a job (Ctrl K)" @click="searching = true"><Search /><span class="find-text">Find a job</span><kbd>/</kbd></button>
         <RouterLink to="/upload" class="btn primary"><CloudUpload /><span>Upload<span class="long"> document</span></span></RouterLink>
         <RouterLink v-if="session" to="/account" class="avatar" title="Account" aria-label="Account">{{ initials(session.name || session.email) }}</RouterLink>
       </template>
@@ -50,5 +53,6 @@ const immersive = computed(() => signedOut.value || (inside.value && !!route.met
   </main>
   <div v-if="store.problem" class="toast" role="alert"><TriangleAlert /><span>{{ store.problem }}</span><button type="button" class="icon-btn" aria-label="Close" @click="store.problem = ''"><X /></button></div>
   <FileViewer v-if="inside" />
+  <QuickSearch v-if="inside" />
   <ConfirmDialog />
 </template>

@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ArrowDownToLine, ArrowUpFromLine, ListFilter, Plus, Search, SearchX, Truck, X } from '@lucide/vue'
-import { computed, watch } from 'vue'
+import { ArrowDownToLine, ArrowUpFromLine, Check, ListFilter, Plus, Search, SearchX, Truck, X } from '@lucide/vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import EmptyState from '../components/EmptyState.vue'
 import JobTable from '../components/JobTable.vue'
 import StepPipeline from '../components/StepPipeline.vue'
-import { matches, nextStep } from '../lib/job'
+import UndoBar from '../components/UndoBar.vue'
+import { useOneClick } from '../lib/oneClick'
+import { matches, nextStep, toDateString } from '../lib/job'
 import { kindOf, KINDS, pickKind, STEPS_OF, typesOf, type JobKind } from '../lib/jobKinds'
 import { JOB_TYPES } from '../lib/jobTypes'
 import { useJobStore } from '../stores/jobs'
@@ -44,6 +46,21 @@ const results = computed(() =>
       (!next.value || (next.value === 'completed' ? j.completed : !j.completed && nextStep(j)?.id === next.value)),
   ),
 )
+/** Jobs waiting at the same step can be ticked together. */
+const step = computed(() => STEPS_OF[kind.value].find((s) => s.id === next.value))
+const picked = ref<string[]>([])
+const chosen = computed(() => results.value.filter((j) => picked.value.includes(j.id)).map((j) => j.id))
+watch([next, kind], () => { picked.value = [] })
+const { last, run } = useOneClick(store)
+async function tickAll() {
+  const { id, label } = step.value!
+  const date = toDateString(new Date())
+  const ids = chosen.value
+  await run(ids, { done: `${label} is done for ${ids.length} ${ids.length === 1 ? 'job' : 'jobs'}.`, change: (j) => { j.steps[id] ??= date }, undo: (j) => { if (j.steps[id] === date) delete j.steps[id] } })
+  picked.value = []
+}
+const pickAll = (e: Event) => { picked.value = (e.target as HTMLInputElement).checked ? results.value.map((j) => j.id) : [] }
+
 /** A search may find jobs under another pill. */
 const elsewhere = computed(() => (search.value ? kinds.value.filter((k) => k.id !== kind.value).map((k) => ({ ...k, count: ofKind(k.id).filter((j) => matches(j, search.value)).length })).filter((k) => k.count) : []))
 </script>
@@ -68,7 +85,12 @@ const elsewhere = computed(() => (search.value ? kinds.value.filter((k) => k.id 
     </div>
     <div class="results"><p class="muted" role="status"><ListFilter />{{ results.length }} of {{ inKind.length }} shown</p><RouterLink v-if="search || type || next" :to="{ query: { show: kind } }" replace class="btn small"><X />Clear filters</RouterLink></div>
     <p v-if="elsewhere.length" class="notice found">Also found: <button v-for="k in elsewhere" :key="k.id" type="button" class="btn small" @click="show(k.id)"><component :is="k.icon" />{{ k.count }} in {{ k.label }}</button></p>
-    <JobTable v-if="results.length" :jobs="results" />
+    <UndoBar :last="last" />
+    <div v-if="step && results.length" class="pick-bar">
+      <label class="check"><input type="checkbox" :checked="chosen.length === results.length" :indeterminate="chosen.length > 0 && chosen.length < results.length" @change="pickAll" /> {{ chosen.length ? `${chosen.length} chosen` : 'Choose all' }}</label>
+      <button type="button" class="btn primary small" :disabled="!chosen.length" @click="tickAll"><Check />{{ step.label }}: done</button>
+    </div>
+    <JobTable v-if="results.length" v-model:picked="picked" :jobs="results" :picking="!!step" />
     <div v-else class="empty"><span class="tile"><SearchX /></span><template v-if="inKind.length"><h2>No matches</h2><p>Try fewer words, or clear the filters above.</p></template><template v-else><h2>No {{ LOOK[kind].label.toLowerCase() }} yet</h2><p>Upload a document or add a new job to start one.</p></template></div>
   </template>
 </template>

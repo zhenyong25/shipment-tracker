@@ -3,7 +3,7 @@ import type { StoredFile } from './files'
 import type { ShippingDocType } from './shippingDocs'
 import { isImport, JOB_TYPES, type InvoiceKind, type JobType } from './jobTypes'
 
-export interface Container { no: string; seal?: string; delivery: string; advise: string; place: string }
+export interface Container { no: string; seal?: string; delivery: string; advise: string; place: string; /** When the empty container went back to the depot. */ returned?: string }
 export interface ChargeEntry { /** Expected cost in MYR. It counts until the real cost is in. */ planned?: number; cost?: number; amount?: number; costUsd?: number; amountUsd?: number }
 
 export interface InvoiceLine {
@@ -48,6 +48,10 @@ export interface Job {
   docs: Record<string, string>
   charges: Record<string, ChargeEntry>
   fxRate?: number
+  /** Days the shipping line allows before it charges for the containers of an import. */
+  freeDays?: number
+  /** When the containers came off the ship. Until it is known, the ETA is used. */
+  dischargedOn?: string
   invoices: SupplierInvoice[]
   bookingFile?: string
   bookingDate?: string

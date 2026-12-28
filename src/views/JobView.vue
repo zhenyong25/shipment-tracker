@@ -9,6 +9,8 @@ import MoneyStrip from '../components/MoneyStrip.vue'
 import JobDocuments from '../components/JobDocuments.vue'
 import { customer, documentDate, dueLabel, formatDate, nextStep, progressLabel, toDateString, type Job } from '../lib/job'
 import { isImport, JOB_TYPES } from '../lib/jobTypes'
+import FreeBadge from '../components/FreeBadge.vue'
+import { urgentContainers } from '../lib/freeTime'
 import { ask } from '../lib/confirm'
 import { stepIcon, TYPE_ICONS } from '../lib/icons'
 import { hasVoyage } from '../lib/voyage'
@@ -20,6 +22,7 @@ const route = useRoute()
 const router = useRouter()
 
 const job = computed(() => store.byId(props.id))
+const urgent = computed(() => urgentContainers(job.value!).sort((a, b) => a.left - b.left)[0])
 const def = computed(() => JOB_TYPES[job.value!.type])
 const tab = computed(() => (['documents', 'costing'].includes(String(route.query.tab)) ? String(route.query.tab) : 'sheet'))
 
@@ -63,6 +66,7 @@ async function remove() {
         <span class="badges">
           <span class="badge" :class="{ done: job.completed }">{{ job.completed || !def.steps.length ? progressLabel(job) : `Next: ${progressLabel(job)}` }}</span>
           <span v-if="dueLabel(job)" class="badge late"><TriangleAlert />{{ dueLabel(job) }}</span>
+          <FreeBadge v-if="urgent" named :time="urgent" />
         </span>
         </div>
       </div>
