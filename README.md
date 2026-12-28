@@ -80,6 +80,8 @@ In the Cloudflare dashboard, create a Workers project from this GitHub repositor
 
 After that, merging to `main` publishes the app.
 
+The sign-in and account pages show the version, which is the start of the GitHub commit that is live.
+
 ## Logo
 
 The logo is `src/assets/brand/logo.png`. It shows in the header and on the sign-in page. To change it, replace that file (`logo.svg` and `logo.webp` work too, but keep only one). The browser tab uses `public/favicon.png`.

@@ -380,6 +380,7 @@ section.panel { padding: 20px 22px 24px; margin-top: 16px; }
 .gate .error { display: flex; gap: 8px; align-items: flex-start; animation: shake .4s; }
 .gate .error .lucide { margin-top: 3px; }
 .gate .help { font-size: .9375rem; }
+.gate .help small { margin-top: 12px; }
 @keyframes shake { 20%, 60% { translate: -7px 0; } 40%, 80% { translate: 7px 0; } }
 .offline { margin-top: 0; }
 .immersive .offline { position: fixed; z-index: 4; left: 24px; bottom: 60px; max-width: 380px; margin: 0; color: var(--text); }

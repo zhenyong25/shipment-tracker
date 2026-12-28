@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { KeyRound, LogOut } from '@lucide/vue'
 import { ref } from 'vue'
+import { VERSION } from '../config'
 import { useJobStore } from '../stores/jobs'
 import { useSessionStore } from '../stores/session'
 
@@ -36,7 +37,7 @@ async function change() {
 
 <template>
   <div class="head">
-    <div><h1>Account</h1><p class="muted">Signed in as {{ session.email }}</p></div>
+    <div><h1>Account</h1><p class="muted">Signed in as {{ session.email }}<small v-if="VERSION">Version {{ VERSION }}</small></p></div>
     <button type="button" class="btn" :disabled="store.pending.length > 0" @click="session.signOut()"><LogOut />Sign out</button>
   </div>
   <form class="login panel" @submit.prevent="change">

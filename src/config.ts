@@ -10,4 +10,6 @@ const PUBLISHABLE_KEY = 'sb_publishable_ozn7oFHhKc_os0OpFfW7Pg_ZGIQ90eY'
 // A .env.local file can point your own machine to another project.
 export const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL ?? URL
 export const SUPABASE_KEY: string = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? PUBLISHABLE_KEY
+/** The GitHub commit that this copy of the app was built from. Empty on your own machine. */
+export const VERSION: string = import.meta.env.VITE_VERSION
 export const isShared = !!SUPABASE_URL && !!SUPABASE_KEY
