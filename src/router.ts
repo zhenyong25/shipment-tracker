@@ -15,8 +15,9 @@ import NotFoundView from './views/NotFoundView.vue'
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', component: TodayView, meta: { title: 'Today' } },
-    { path: '/globe', component: DashboardView, meta: { title: 'Globe', immersive: true } },
+    { path: '/', component: DashboardView, meta: { title: 'Globe', immersive: true } },
+    { path: '/globe', redirect: '/' }, // Where the globe was for a short while.
+    { path: '/today', component: TodayView, meta: { title: 'Today' } },
     { path: '/jobs', component: JobListView, meta: { title: 'Jobs' } },
     { path: '/jobs/new', component: NewJobView, meta: { title: 'New job' } },
     { path: '/jobs/:id', component: JobView, props: true, meta: { title: 'Job' } },

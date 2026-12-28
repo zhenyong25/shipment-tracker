@@ -35,8 +35,8 @@ const immersive = computed(() => signedOut.value || (inside.value && !!route.met
       <RouterLink to="/" class="brand-link"><BrandMark /></RouterLink>
       <template v-if="inside">
         <nav aria-label="Main">
-          <RouterLink to="/"><ListTodo />Today</RouterLink>
-          <RouterLink to="/globe"><Globe2 />Globe</RouterLink>
+          <RouterLink to="/"><Globe2 />Globe</RouterLink>
+          <RouterLink to="/today"><ListTodo />Today</RouterLink>
           <RouterLink to="/jobs"><LayoutList />Jobs</RouterLink>
           <RouterLink to="/documents"><FolderOpen />Documents</RouterLink>
           <RouterLink to="/money"><CircleDollarSign />Money</RouterLink>
