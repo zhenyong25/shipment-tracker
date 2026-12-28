@@ -247,6 +247,8 @@ export class Globe {
   /** How far away the whole globe fits. It depends on the size of the screen. */
   private far = 4
   private touched = false
+  /** On a tour, hears how far every craft is, each time they move. */
+  onSail?: (id: string, fraction: number) => void
   private tour = false
   private paused = false
   private lastIdle = 0
@@ -597,6 +599,7 @@ export class Globe {
       if (d.voyage.id === this.hovered) continue // Holds still while someone points at it.
       const speed = TOUR_SPEED[d.voyage.air ? 'plane' : 'ship']
       d.shown = (d.shown + (speed * seconds) / d.lengths.at(-1)!) % 1
+      this.onSail?.(d.voyage.id, d.shown)
       this.moveCraft(d)
       this.moveTail(d)
     }
