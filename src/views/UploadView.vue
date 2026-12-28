@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, Calculator, Check, ClipboardList, CloudUpload, FileText, FolderOpen, LoaderCircle, Minus, Paperclip, Plus, ReceiptText } from '@lucide/vue'
+import { ArrowRight, Calculator, Check, ClipboardList, CloudUpload, FileText, FolderOpen, LoaderCircle, Minus, Paperclip, Plus, ReceiptText, Send } from '@lucide/vue'
 import { computed, nextTick, ref, shallowReactive, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import CheckDocument from '../components/CheckDocument.vue'
@@ -45,7 +45,7 @@ const savedJobs = computed(() => [...new Map(saved.value.map((i) => [i.job!.id, 
   return { ...job, items: mine, costs: mine.some((i) => FILE_KINDS[i.kind].group === 'invoice') }
 }))
 
-const GROUP_ICONS = { shipment: ClipboardList, invoice: ReceiptText, other: Paperclip }
+const GROUP_ICONS = { shipment: ClipboardList, invoice: ReceiptText, sent: Send, other: Paperclip }
 const LANES: { group: FileGroup; examples: string }[] = [
   { group: 'shipment', examples: 'Booking, bill of lading, notice of arrival, commercial invoice, packing list, Form E' },
   { group: 'invoice', examples: 'Shipping line and haulier invoices' },

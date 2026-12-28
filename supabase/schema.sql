@@ -86,6 +86,18 @@ drop policy if exists "Staff manage jobs" on public.jobs;
 create policy "Staff manage jobs" on public.jobs for all to authenticated
   using ((select private.is_staff())) with check ((select private.is_staff()));
 
+-- What is printed on the documents the company sends, such as its address and bank details.
+create table if not exists public.settings (
+  id text primary key check (id = 'company'),
+  data jsonb not null check (jsonb_typeof(data) = 'object')
+);
+alter table public.settings enable row level security;
+revoke all on public.settings from public, anon, authenticated;
+grant select, insert, update on public.settings to authenticated;
+drop policy if exists "Staff manage settings" on public.settings;
+create policy "Staff manage settings" on public.settings for all to authenticated
+  using ((select private.is_staff())) with check ((select private.is_staff()));
+
 -- The PDFs. Private: they can only be opened by staff who are signed in.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('documents', 'documents', false, 20971520, array['application/pdf'])
