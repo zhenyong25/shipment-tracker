@@ -1,37 +1,29 @@
-import { STAGES, stageIndex, toDateString, type Shipment, type Status } from './shipment'
+import { CHARGES } from './charges'
+import { newJob, toDateString, type Job } from './job'
+import { EXPORT_STEPS, type JobType } from './jobTypes'
 
-const DAY = 86_400_000
-
-type Row = [ref: string, customer: string, from: string, to: string, carrier: string, etaInDays: number, status: Status]
-
-const ROWS: Row[] = [
-  ['SAMPLE-001', 'Harbour Coffee', 'Singapore', 'Kuala Lumpur', 'DHL', 2, 'in_transit'],
-  ['SAMPLE-002', 'Northwind Parts', 'Shenzhen', 'Singapore', 'FedEx', -3, 'customs'],
-  ['SAMPLE-003', 'Lim & Sons', 'Penang', 'Johor Bahru', 'J&T Express', 0, 'out_for_delivery'],
-  ['SAMPLE-004', 'Orchid Health', 'Tokyo', 'Bangkok', 'UPS', 6, 'booked'],
-  ['SAMPLE-005', 'Atlas Furniture', 'Ho Chi Minh City', 'Sydney', 'Maersk', -1, 'in_transit'],
-  ['SAMPLE-006', 'Harbour Coffee', 'Jakarta', 'Singapore', 'DHL', -5, 'delivered'],
-]
-
-export function sampleShipments(now = new Date()): Shipment[] {
-  return ROWS.map(([reference, customer, origin, destination, carrier, etaInDays, status]) => {
-    const reached = STAGES.slice(0, stageIndex(status) + 1)
-    return {
-      id: crypto.randomUUID(),
-      reference,
-      customer,
-      origin,
-      destination,
-      carrier,
-      trackingNumber: '',
-      eta: toDateString(new Date(now.getTime() + etaInDays * DAY)),
-      events: reached.map((stage, i) => ({
-        id: crypto.randomUUID(),
-        status: stage.id,
-        at: new Date(now.getTime() - (reached.length - i) * DAY).toISOString(),
-        location: i < 2 ? origin : i > 3 ? destination : '',
-        note: '',
-      })),
-    }
+/** Made-up jobs, for looking around. */
+export function sampleJobs(now = new Date()): Job[] {
+  const day = (n: number) => {
+    const d = new Date(now)
+    d.setDate(d.getDate() + n)
+    return toDateString(d)
+  }
+  const make = (type: JobType, no: string, stepsDone: number, fields: Record<string, string>): Job => ({
+    ...newJob(type, no, now),
+    fields,
+    steps: Object.fromEntries(EXPORT_STEPS.slice(0, stepsDone).map((s) => [s.id, day(-1)])),
   })
+  const billed = make('sea_export', 'SAMPLE-01', 8, {
+    billTo: 'Harbour Timber Sdn Bhd', bookingNo: 'DEMO0001', vessel: 'EVER SAMPLE / 101E', pol: 'Port Klang', pod: 'Busan', etdPol: day(-6), etaPod: day(2), volume: "40'x1",
+  })
+  const freight = CHARGES.sea_export.find((c) => /^Ocean Freight/.test(c.label))!.id
+  const haulage = CHARGES.sea_export.find((c) => c.label === 'Haulage Charges')!.id
+  billed.charges = { [freight]: { cost: 1450, amount: 1700 }, [haulage]: { cost: 620, amount: 750 } }
+  return [
+    billed,
+    make('sea_export', 'SAMPLE-02', 3, { billTo: 'Northwind Rubber', bookingNo: 'DEMO0002', vessel: 'SAMPLE STAR / 22N', pol: 'Port Klang', pod: 'Shanghai', etdPol: day(2), etaPod: day(9) }),
+    make('air_export', 'SAMPLE-03', 5, { billTo: 'Orchid Health', vessel: 'XX 123', pol: 'KUL', pod: 'NRT', etdPol: day(5), etaPod: day(6) }),
+    { ...make('sea_import', 'SAMPLE-04', 0, { billTo: 'Atlas Furniture', vessel: 'SAMPLE PEARL / 7S', pol: 'Ningbo', pod: 'Port Klang', etdPol: day(-4), etaPod: day(4) }), docs: { 'Consignee: INV + PKL': day(-1), 'Consignee: NOA': day(-1) } },
+  ]
 }

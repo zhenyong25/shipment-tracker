@@ -1,12 +1,12 @@
-import type { Shipment } from './shipment'
+import type { Job } from './job'
 
 /**
- * Shipments are kept in this browser only. To share them between people,
+ * Jobs are kept in this browser only. To share them between people,
  * replace these two functions with calls to an API.
  */
-const KEY = 'shipment-tracker:v1'
+const KEY = 'shipment-tracker:jobs:v1'
 
-export function loadShipments(): Shipment[] {
+export function loadJobs(): Job[] {
   const raw = localStorage.getItem(KEY)
   if (!raw) return []
   try {
@@ -20,6 +20,6 @@ export function loadShipments(): Shipment[] {
   return []
 }
 
-export function saveShipments(shipments: Shipment[]): void {
-  localStorage.setItem(KEY, JSON.stringify(shipments))
+export function saveJobs(jobs: Job[]): void {
+  localStorage.setItem(KEY, JSON.stringify(jobs))
 }
