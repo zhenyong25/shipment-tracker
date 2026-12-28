@@ -4,6 +4,7 @@ import { CHARGES, type ChargeRow } from '../lib/charges'
 import InvoiceForm from './InvoiceForm.vue'
 import { formatDate, invoiceKind, invoiceLinesFor, invoiceTotal, money, sum, totals, type ChargeEntry, type Job } from '../lib/job'
 import { INVOICE_KINDS, JOB_TYPES } from '../lib/jobTypes'
+import { vSavedValue } from '../lib/savedValue'
 import { removeInvoice } from '../stores/jobs'
 
 const props = defineProps<{ job: Job; save: (change: (job: Job) => void) => void }>()
@@ -57,7 +58,7 @@ const columns = computed(() =>
       <dd v-else :class="{ loss: total.profit < 0 }">RM {{ money(total.profit) }}</dd>
     </div>
     <div v-if="usd"><label class="rate">USD to RM rate, for the USD columns
-      <input type="number" step="0.0001" min="0" :value="job.fxRate" @change="setRate" /></label></div>
+      <input type="number" step="0.0001" min="0" v-saved-value="job.fxRate" @change="setRate" /></label></div>
   </dl>
 
   <section>
@@ -104,7 +105,7 @@ const columns = computed(() =>
               <td v-for="[key, label] in columns" :key="key" class="num">
                 <strong v-if="key === 'cost' && r.lines.length" class="from-invoice">{{ money(sum(r.lines.map((l) => l.myr))) }}</strong>
                 <input type="number" step="0.01" :aria-label="`${r.row.label}, ${key === 'cost' && r.lines.length ? 'extra ' : ''}${label}`"
-                  :placeholder="key === 'cost' && r.lines.length ? 'Extra' : ''" :value="r.entry[key]" @change="setEntry(r.row, key, $event)" />
+                  :placeholder="key === 'cost' && r.lines.length ? 'Extra' : ''" v-saved-value="r.entry[key]" @change="setEntry(r.row, key, $event)" />
               </td>
             </tr>
           </template>

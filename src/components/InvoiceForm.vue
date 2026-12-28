@@ -21,6 +21,7 @@ const form = reactive({ kind: expected ?? 'haulier', supplier: '', invoiceNo: ''
 const lines = ref<Line[]>([blank()])
 const total = computed(() => sum(lines.value.map(lineTotal)))
 const error = ref('')
+const saving = ref(false)
 
 function suggest(line: Line) {
   if (line.chargeId) return
@@ -28,7 +29,9 @@ function suggest(line: Line) {
   if (s.sure) line.chargeId = s.chargeId
 }
 
-function save() {
+async function save() {
+  if (saving.value) return
+  saving.value = true
   const invoiceNo = form.invoiceNo.trim()
   try {
     store.assertNewInvoice(invoiceNo)
@@ -36,10 +39,12 @@ function save() {
       kind: form.kind, supplier: form.supplier.trim(), invoiceNo, date: form.date, fileName: '',
       lines: lines.value.map((l) => ({ name: l.name.trim(), currency: 'MYR', rate: 1, foreign: null, myr: lineTotal(l), chargeId: l.chargeId })),
     }
-    store.update(props.job.id, (job) => applyInvoice(job, invoice))
+    await store.update(props.job.id, (job) => applyInvoice(job, invoice))
     emit('close')
   } catch (e) {
     error.value = `Not saved. ${(e as Error).message}`
+  } finally {
+    saving.value = false
   }
 }
 </script>
@@ -73,7 +78,7 @@ function save() {
     </div>
     <p v-if="error" class="error after" role="alert">{{ error }}</p>
     <div class="row after">
-      <button class="btn primary">Save invoice</button>
+      <button class="btn primary" :disabled="saving">{{ saving ? 'Saving…' : 'Save invoice' }}</button>
       <button type="button" class="btn" @click="lines.push(blank())">Add charge</button>
       <button type="button" class="btn" @click="emit('close')">Cancel</button>
     </div>

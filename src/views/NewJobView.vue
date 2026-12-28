@@ -10,16 +10,21 @@ const type = ref<JobType>('sea_export')
 const jobNo = ref(store.suggestJobNo(type.value))
 const billTo = ref('')
 const error = ref('')
+const saving = ref(false)
 watch(type, (t) => (jobNo.value = store.suggestJobNo(t)))
 
-function save() {
+async function save() {
+  if (saving.value) return
+  saving.value = true
   try {
-    const id = store.create(type.value, jobNo.value, (job) => {
+    const id = await store.create(type.value, jobNo.value, (job) => {
       if (billTo.value.trim()) job.fields.billTo = billTo.value.trim()
     })
     router.push(`/jobs/${id}`)
   } catch (e) {
     error.value = `Not saved. ${(e as Error).message}`
+  } finally {
+    saving.value = false
   }
 }
 </script>
@@ -32,6 +37,6 @@ function save() {
     <label>Job number <input v-model="jobNo" required maxlength="40" /></label>
     <label>Bill to (optional) <input v-model="billTo" maxlength="120" /></label>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <div class="row"><button class="btn primary">Create job</button></div>
+    <div class="row"><button class="btn primary" :disabled="saving">{{ saving ? 'Saving…' : 'Create job' }}</button></div>
   </form>
 </template>
