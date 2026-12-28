@@ -1,16 +1,29 @@
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
+import { isShared } from '../config'
+import { jobDatabase, type JobDatabase, type JobRow } from '../lib/database'
 import { invoiceKind, newJob, toDateString, type Job, type SupplierInvoice } from '../lib/job'
 import { INVOICE_STEPS, JOB_TYPES, type JobType } from '../lib/jobTypes'
 import type { ShippingDoc } from '../lib/shippingDocs'
 import { loadJobs, saveJobs } from '../lib/storage'
 import { sampleJobs } from '../lib/sample'
 
+type Change = (job: Job) => void
+
 const copy = (job: Job): Job => JSON.parse(JSON.stringify(job))
 const sameText = (a = '', b = '') => a !== '' && a.trim().toLowerCase() === b.trim().toLowerCase()
+const MAX_TRIES = 5
 
-export const useJobStore = defineStore('jobs', () => {
-  const jobs = ref<Job[]>(loadJobs())
+function changed(job: Job, change: Change): Job {
+  const next = copy(job)
+  change(next)
+  next.updatedAt = new Date().toISOString()
+  return next
+}
+
+/** The jobs on screen, and every way to change them. `database` is undefined when jobs are only kept in this browser. */
+export function setupJobs(database?: JobDatabase) {
+  const jobs = ref<Job[]>(database ? [] : loadJobs())
   /** Most recently updated first. */
   const sorted = computed(() => [...jobs.value].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
 
@@ -18,7 +31,118 @@ export const useJobStore = defineStore('jobs', () => {
   const byBlNo = (no: string) => jobs.value.find((j) => sameText(j.fields.bookingNo, no) || sameText(j.fields.mblNo, no))
   const invoiceOwner = (no: string) => jobs.value.find((j) => j.invoices.some((i) => sameText(i.invoiceNo, no)))
 
-  /** Saves first, so a failed save leaves what is on screen unchanged. */
+  // --- Shared database ---
+
+  /** What the database last said. */
+  let rows = new Map<string, JobRow>()
+  /** Changes that are on screen but not saved yet, oldest first. */
+  const pending = shallowRef<{ id: string; change: Change }[]>([])
+  /** Whether the jobs have been fetched since signing in. */
+  const loaded = ref(false)
+  /** Why the last refresh failed, or empty. */
+  const offline = ref('')
+  /** A failed save. Shown on every page, because people move on before the answer arrives. */
+  const problem = ref('')
+  /** Goes up at sign-out, so that late answers for the last user are ignored. */
+  let session = 0
+
+  /** Shows the database's jobs, with the unsaved changes on top. */
+  function show() {
+    const list = new Map([...rows].map(([id, row]) => [id, row.data]))
+    for (const { id, change } of pending.value) {
+      const job = list.get(id)
+      if (!job) continue
+      try {
+        list.set(id, changed(job, change))
+      } catch {
+        // Someone else's change made this one impossible. Saving it will report that.
+      }
+    }
+    jobs.value = [...list.values()]
+  }
+
+  /** Runs one database task at a time, so that this browser never competes with itself. */
+  let queue: Promise<unknown> = Promise.resolve()
+  function inTurn<T>(task: (isCurrent: () => boolean) => Promise<T>): Promise<T> {
+    const mine = session
+    const isCurrent = () => mine === session
+    const result = queue.then(() => {
+      if (!isCurrent()) throw new Error('You have been signed out.')
+      return task(isCurrent)
+    })
+    queue = result.catch(() => {})
+    return result
+  }
+
+  function refresh(): Promise<void> {
+    if (!database) return Promise.resolve()
+    return inTurn(async (isCurrent) => {
+      try {
+        const latest = await database.refresh(rows)
+        if (!isCurrent()) return
+        const same = loaded.value && latest.size === rows.size && [...latest].every(([id, r]) => rows.get(id)?.version === r.version)
+        rows = latest
+        if (!same) show()
+        loaded.value = true
+        offline.value = ''
+      } catch (e) {
+        if (isCurrent()) offline.value = (e as Error).message
+      }
+    }).catch(() => {})
+  }
+
+  /** Forgets everything, so that the next person to sign in here doesn't see it. */
+  function clear() {
+    session++
+    rows = new Map()
+    pending.value = []
+    jobs.value = []
+    loaded.value = false
+    offline.value = ''
+    problem.value = ''
+  }
+
+  /** Makes a change on the newest version of a job. If someone else just changed it, tries again on top of theirs. */
+  async function saveShared(db: JobDatabase, id: string, change: Change) {
+    const entry = { id, change }
+    pending.value = [...pending.value, entry]
+    show()
+    try {
+      await inTurn(async (isCurrent) => {
+        for (let tries = 0; tries < MAX_TRIES; tries++) {
+          const row = rows.get(id)
+          if (!row) throw new Error('Someone else deleted this job.')
+          const saved = await db.save(changed(row.data, change), row.version)
+          const latest = saved ?? (await db.get(id))
+          if (!isCurrent()) return
+          if (latest) rows.set(id, latest)
+          else rows.delete(id)
+          if (saved) return
+        }
+        throw new Error('Other people are changing this job right now. Try again.')
+      })
+    } finally {
+      pending.value = pending.value.filter((p) => p !== entry)
+      show()
+    }
+  }
+
+  async function insert(job: Job) {
+    if (!database) return commit([...jobs.value, job])
+    await inTurn(async (isCurrent) => {
+      const row = await database.insert(job)
+      if (!isCurrent()) return
+      rows.set(row.id, row)
+      show()
+    }).catch((e) => {
+      refresh() // The number may be taken by a job this browser hasn't seen yet.
+      throw e
+    })
+  }
+
+  // --- Both ---
+
+  /** For jobs kept in this browser. Saves first, so a failed save leaves what is on screen unchanged. */
   function commit(next: Job[]) {
     saveJobs(next)
     jobs.value = next
@@ -36,27 +160,43 @@ export const useJobStore = defineStore('jobs', () => {
     return start + String(Math.max(0, ...used) + 1).padStart(3, '0')
   }
 
-  function create(type: JobType, jobNo: string, change: (job: Job) => void = () => {}): string {
+  async function create(type: JobType, jobNo: string, change: Change = () => {}): Promise<string> {
     checkJobNo(jobNo)
     const job = newJob(type, jobNo.trim())
     change(job)
-    commit([...jobs.value, job])
+    await insert(job)
     return job.id
   }
 
-  function update(id: string, change: (job: Job) => void) {
+  /** `change` may run more than once, each time on a fresh copy of the job. */
+  async function update(id: string, change: Change) {
     const current = byId(id)
     if (!current) throw new Error('This job no longer exists.')
-    const next = copy(current)
-    change(next)
+    const next = changed(current, change)
     checkJobNo(next.jobNo, id)
-    next.updatedAt = new Date().toISOString()
-    commit(jobs.value.map((j) => (j.id === id ? next : j)))
+    if (database) await saveShared(database, id, change)
+    else commit(jobs.value.map((j) => (j.id === id ? next : j)))
   }
 
-  const remove = (id: string) => commit(jobs.value.filter((j) => j.id !== id))
+  async function remove(id: string) {
+    if (!database) return commit(jobs.value.filter((j) => j.id !== id))
+    await inTurn(async (isCurrent) => {
+      await database.remove(id)
+      if (!isCurrent()) return
+      rows.delete(id)
+      show()
+    })
+  }
+
+  /** Copies a job that was kept in this browser to the shared database. */
+  async function importJob(job: Job) {
+    if (byId(job.id)) return
+    checkJobNo(job.jobNo)
+    await insert(copy(job))
+  }
+
   const loadSample = () => {
-    if (!jobs.value.length) commit(sampleJobs())
+    if (!database && !jobs.value.length) commit(sampleJobs())
   }
 
   function assertNewInvoice(no: string) {
@@ -64,8 +204,13 @@ export const useJobStore = defineStore('jobs', () => {
     if (owner) throw new Error(`Invoice ${no} is already in job ${owner.jobNo}.`)
   }
 
-  return { jobs, sorted, byId, byBlNo, invoiceOwner, assertNewInvoice, suggestJobNo, create, update, remove, loadSample }
-})
+  return {
+    jobs, sorted, pending, loaded, offline, problem,
+    byId, byBlNo, invoiceOwner, assertNewInvoice, suggestJobNo, create, update, remove, importJob, loadSample, refresh, clear,
+  }
+}
+
+export const useJobStore = defineStore('jobs', () => setupJobs(isShared ? jobDatabase : undefined))
 
 const today = () => toDateString(new Date())
 /** Ticks the steps that belong to this type of job, and leaves dates that are already there. */
@@ -88,6 +233,7 @@ function addContainers(job: Job, numbers: string[]) {
 
 /** Adds an invoice's costs. Its shipment details only fill what the job leaves blank. */
 export function applyInvoice(job: Job, invoice: SupplierInvoice, fields: Record<string, string> = {}, containers: string[] = []) {
+  if (job.invoices.some((i) => sameText(i.invoiceNo, invoice.invoiceNo))) throw new Error(`Invoice ${invoice.invoiceNo} is already in this job.`)
   job.invoices.push(invoice)
   for (const [key, value] of Object.entries(fields)) job.fields[key] ||= value
   addContainers(job, containers)

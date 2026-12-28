@@ -2,21 +2,34 @@
 import { computed } from 'vue'
 import { docKey, formatDate, toDateString, type Container, type Job } from '../lib/job'
 import { JOB_TYPES } from '../lib/jobTypes'
+import { vSavedValue } from '../lib/savedValue'
 import { SHIPPING_DOCS } from '../lib/shippingDocs'
 
 const props = defineProps<{ job: Job; save: (change: (job: Job) => void) => void }>()
 const def = computed(() => JOB_TYPES[props.job.type])
 
 function toggle(key: string) {
+  const done = !props.job.docs[key]
   props.save((job) => {
-    if (job.docs[key]) delete job.docs[key]
-    else job.docs[key] = toDateString(new Date())
+    if (done) job.docs[key] ??= toDateString(new Date())
+    else delete job.docs[key]
   })
 }
-const setContainer = (i: number, key: keyof Container, e: Event) =>
-  props.save((job) => (job.containers[i]![key] = (e.target as HTMLInputElement).value.trim()))
+/** Finds the row again when the change is made. Someone else may have added or removed containers since. */
+function changeContainer(i: number, change: (containers: Container[], at: number) => void) {
+  const { no } = props.job.containers[i]!
+  props.save((job) => {
+    const at = job.containers[i]?.no === no ? i : job.containers.findIndex((c) => c.no === no)
+    if (at < 0) throw new Error('Someone else changed this container.')
+    change(job.containers, at)
+  })
+}
+function setContainer(i: number, key: keyof Container, e: Event) {
+  const value = (e.target as HTMLInputElement).value.trim()
+  changeContainer(i, (containers, at) => (containers[at]![key] = value))
+}
 const addContainer = () => props.save((job) => job.containers.push({ no: '', delivery: '', advise: '', place: '' }))
-const removeContainer = (i: number) => props.save((job) => job.containers.splice(i, 1))
+const removeContainer = (i: number) => changeContainer(i, (containers, at) => containers.splice(at, 1))
 </script>
 
 <template>
@@ -53,7 +66,7 @@ const removeContainer = (i: number) => props.save((job) => job.containers.splice
         <tbody>
           <tr v-for="(c, i) in job.containers" :key="i">
             <td v-for="key in (['no', 'delivery', 'advise', 'place'] as const)" :key="key">
-              <input :value="c[key]" :aria-label="`Container ${i + 1} ${key}`" @change="setContainer(i, key, $event)" />
+              <input v-saved-value="c[key]" :aria-label="`Container ${i + 1} ${key}`" @change="setContainer(i, key, $event)" />
             </td>
             <td><button type="button" class="btn" :aria-label="`Remove container ${c.no || i + 1}`" @click="removeContainer(i)">Remove</button></td>
           </tr>

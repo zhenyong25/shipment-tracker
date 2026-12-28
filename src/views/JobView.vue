@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NotFoundView from './NotFoundView.vue'
 import CostingSheet from '../components/CostingSheet.vue'
@@ -18,29 +18,31 @@ const job = computed(() => store.byId(props.id))
 const def = computed(() => JOB_TYPES[job.value!.type])
 const tab = computed(() => (['documents', 'costing'].includes(String(route.query.tab)) ? String(route.query.tab) : 'sheet'))
 const hasDocuments = computed(() => def.value.checklist.length > 0 || !!def.value.containerPlace)
-const error = ref('')
 
-function save(change: (job: Job) => void) {
+async function save(change: (job: Job) => void) {
+  const jobNo = job.value?.jobNo
   try {
-    store.update(props.id, change)
-    error.value = ''
+    await store.update(props.id, change)
+    store.problem = ''
   } catch (e) {
-    error.value = `Not saved. ${(e as Error).message}`
+    store.problem = `Your last change to job ${jobNo} was not saved. ${(e as Error).message}`
   }
 }
 function toggleStep(id: string) {
+  const done = !job.value!.steps[id]
   save((j) => {
-    if (j.steps[id]) delete j.steps[id]
-    else j.steps[id] = toDateString(new Date())
+    if (done) j.steps[id] ??= toDateString(new Date())
+    else delete j.steps[id]
   })
 }
-function remove() {
+const setCompleted = (completed: boolean) => save((j) => (j.completed = completed))
+async function remove() {
   if (!confirm(`Delete job ${job.value!.jobNo} and its costing? This can't be undone.`)) return
   try {
-    store.remove(props.id)
+    await store.remove(props.id)
     router.push('/jobs')
   } catch (e) {
-    error.value = `Not deleted. ${(e as Error).message}`
+    store.problem = `The job was not deleted. ${(e as Error).message}`
   }
 }
 </script>
@@ -58,11 +60,10 @@ function remove() {
         </span>
       </div>
       <div class="row">
-        <button type="button" class="btn" @click="save((j) => (j.completed = !j.completed))">{{ job.completed ? 'Reopen job' : 'Mark completed' }}</button>
+        <button type="button" class="btn" @click="setCompleted(!job.completed)">{{ job.completed ? 'Reopen job' : 'Mark completed' }}</button>
         <button type="button" class="btn danger" @click="remove">Delete</button>
       </div>
     </div>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
 
     <ol v-if="def.steps.length" class="steps" :style="{ '--count': def.steps.length }">
       <li v-for="s in def.steps" :key="s.id">

@@ -1,9 +1,6 @@
 import type { Job } from './job'
 
-/**
- * Jobs are kept in this browser only. To share them between people,
- * replace these two functions with calls to an API.
- */
+/** Jobs kept in this browser only. Used when there is no shared database, and to move those jobs to one later. */
 const KEY = 'shipment-tracker:jobs:v1'
 
 export function loadJobs(): Job[] {

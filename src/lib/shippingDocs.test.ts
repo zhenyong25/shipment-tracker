@@ -48,7 +48,7 @@ const read = (items: TextItem[]) => parseDocument(items) as ShippingDoc
 const invoice = parseDocument(freight('0.00', '1,210.00')) as InvoiceDoc
 
 describe('import documents', () => {
-  it('reads a waybill and adds up its containers', () => {
+  it('reads a waybill and adds up its containers', async () => {
     const doc = read(BL)
     expect(doc).toMatchObject({ docType: 'bl', blNo: 'TST0000001', containers: ['TSTU1234567', 'TSTU7654321'] })
     expect(doc.fields).toMatchObject({
@@ -56,27 +56,27 @@ describe('import documents', () => {
       description: 'TEST PANELS', volume: '2 x 40HC', packages: '20 PALLETS', weight: '1,500.5 KGS', measurement: '30.5 CBM',
     })
   })
-  it('reads the arrival notice', () => {
+  it('reads the arrival notice', async () => {
     expect(read(NOA)).toMatchObject({ docType: 'noa', blNo: 'TST0000001', fields: { etaPod: '2030-12-24', vessel: 'TEST VESSEL / V001S', pod: 'PORT KLANG (WESTPORT TERMINAL)' } })
   })
-  it('reads the commercial invoice, without the PO number beside the consignee', () => {
+  it('reads the commercial invoice, without the PO number beside the consignee', async () => {
     expect(read(CI)).toMatchObject({ docType: 'commercial_invoice', refNo: 'INV-0001-', fields: { consignee: 'Sample Imports Sdn Bhd', invoiceValue: 'USD 9,000.50', term: 'CIF', quantity: '594 PC', hsCode: '85414300', originCountry: 'China' } })
   })
-  it('reads the packing list', () => {
+  it('reads the packing list', async () => {
     expect(read(PL)).toMatchObject({ docType: 'packing_list', fields: { weight: '1,500.5 KGS', packages: '20 PALLETS', measurement: '30.5 CBM' } })
   })
-  it('reads Form E, joining an invoice number that is split over rows', () => {
+  it('reads Form E, joining an invoice number that is split over rows', async () => {
     expect(read(FORM_E)).toMatchObject({ docType: 'form_e', fields: { formENo: '0000000000001', supplierInvoiceNo: 'INV-0001-', vessel: 'TEST VESSEL / V001S', originCountry: 'CHINA' } })
   })
-  it('reads a CMA CGM invoice, without the invoice number beside the BL number', () => {
+  it('reads a CMA CGM invoice, without the invoice number beside the BL number', async () => {
     expect(invoice).toMatchObject({ source: 'carrier', direction: 'import', invoiceNo: 'MYTEST0001', date: '2030-12-21', blNo: 'TST0000001', billedTo: 'SAMPLE IMPORTS SDN BHD', totalMatches: true })
     expect(invoice.lines.map((l) => [l.name, l.myr])).toEqual([['Terminal Handling Charge (DTHC) at destination', 970], ['Documentation Fee at destination', 240]])
   })
-  it('adds SST as its own line, and notices when the total is off', () => {
+  it('adds SST as its own line, and notices when the total is off', async () => {
     expect(parseDocument(freight('72.60', '1,282.60'))).toMatchObject({ totalMatches: true, lines: [{}, {}, { name: 'SST', myr: 72.6 }] })
     expect(parseDocument(freight('0.00', '1,300.00'))).toMatchObject({ totalMatches: false })
   })
-  it('suggests the delivery order line for an import documentation fee, but asks for a check', () => {
+  it('suggests the delivery order line for an import documentation fee, but asks for a check', async () => {
     const { chargeId, sure } = suggestCharge('sea_import', 'Documentation Fee at destination', 'carrier')
     expect(chargeId).not.toBe('')
     expect(sure).toBe(false)
@@ -87,56 +87,56 @@ describe('matching import documents to jobs', () => {
   let store: ReturnType<typeof useJobStore>
   let id: string
   const job = () => store.byId(id)!
-  beforeEach(() => {
+  beforeEach(async () => {
     localStorage.clear()
     setActivePinia(createPinia())
     store = useJobStore()
-    id = store.create('sea_import', 'SI-TEST', (j) => applyShippingDoc(j, read(BL), 'bl.pdf'))
+    id = await store.create('sea_import', 'SI-TEST', (j) => applyShippingDoc(j, read(BL), 'bl.pdf'))
   })
-  const add = (items: TextItem[]) => {
+  const add = async (items: TextItem[]) => {
     const doc = read(items)
     expect(matchShippingDoc(doc, store.jobs)?.job.id).toBe(id)
-    store.update(id, (j) => applyShippingDoc(j, doc, 'x.pdf'))
+    await store.update(id, (j) => applyShippingDoc(j, doc, 'x.pdf'))
   }
 
-  it('puts a whole set on one job and ticks the right steps', () => {
+  it('puts a whole set on one job and ticks the right steps', async () => {
     expect(Object.keys(job().steps).sort()).toEqual(['im_bl', 'im_job_sheet'])
     expect(customer(job())).toBe('SAMPLE IMPORTS SDN BHD')
-    add(NOA)
+    await add(NOA)
     expect(job().fields.etaPod).toBe('2030-12-24')
-    add(PL)
+    await add(PL)
     expect(job().steps.im_inv_pkl).toBeFalsy()
-    add(FORM_E)
-    add(CI)
+    await add(FORM_E)
+    await add(CI)
     expect(job().steps.im_inv_pkl).toBeTruthy()
     expect(job().received).toHaveLength(5)
-    add(CI)
+    await add(CI)
     expect(job().received).toHaveLength(5)
   })
-  it('does not guess when two jobs fit, or when the BL number is new', () => {
+  it('does not guess when two jobs fit, or when the BL number is new', async () => {
     const other = read(NOA)
     expect(matchShippingDoc({ ...other, blNo: 'TST9999999' }, store.jobs)).toBeUndefined()
-    store.create('sea_import', 'SI-TWIN', (j) => applyShippingDoc(j, { ...read(BL), blNo: 'TST0000002' }, 'bl2.pdf'))
+    await store.create('sea_import', 'SI-TWIN', (j) => applyShippingDoc(j, { ...read(BL), blNo: 'TST0000002' }, 'bl2.pdf'))
     expect(matchShippingDoc(read(PL), store.jobs)).toBeUndefined()
   })
-  it('keeps an invoice the customer pays out of the costs', () => {
+  it('keeps an invoice the customer pays out of the costs', async () => {
     const { chargeId } = suggestCharge('sea_import', invoice.lines[0]!.name, 'carrier')
     const lines = invoice.lines.map((l) => ({ ...l, chargeId }))
     const base = { supplier: 'CMA CGM', date: invoice.date, fileName: 'f.pdf', lines }
-    store.update(id, (j) => applyInvoice(j, { ...base, invoiceNo: 'A', paidByCustomer: true }, invoice.fields, []))
+    await store.update(id, (j) => applyInvoice(j, { ...base, invoiceNo: 'A', paidByCustomer: true }, invoice.fields, []))
     expect(totals(job()).cost).toBe(0)
     expect(ourInvoices(job())).toHaveLength(0)
-    store.update(id, (j) => applyInvoice(j, { ...base, invoiceNo: 'B' }, invoice.fields, []))
+    await store.update(id, (j) => applyInvoice(j, { ...base, invoiceNo: 'B' }, invoice.fields, []))
     expect(totals(job()).cost).toBe(1210)
   })
-  it('warns about the K1 near the ETA', () => {
-    add(NOA)
+  it('warns about the K1 near the ETA', async () => {
+    await add(NOA)
     expect(dueLabel(job(), new Date(2030, 11, 20))).toBe('')
     expect(dueLabel(job(), new Date(2030, 11, 21))).toBe('K1 due')
-    store.update(id, (j) => { j.steps.im_k1 = '2030-12-21' })
+    await store.update(id, (j) => { j.steps.im_k1 = '2030-12-21' })
     expect(dueLabel(job(), new Date(2030, 11, 21))).toBe('')
   })
-  it('compares values however they are written', () => {
+  it('compares values however they are written', async () => {
     expect(sameValue('pod', 'PORT KELANG', 'PORT KLANG (WESTPORT TERMINAL)')).toBe(true)
     expect(sameValue('weight', '23,106.6 KGS', '23106.600 KGS')).toBe(true)
     expect(sameValue('weight', '23,106.6 KGS', '22,275 KGS')).toBe(false)

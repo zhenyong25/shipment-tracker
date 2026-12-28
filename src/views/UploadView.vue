@@ -15,6 +15,7 @@ const router = useRouter()
 interface QueuedDoc { doc: ParsedDoc; fileName: string }
 
 const busy = ref(false)
+const saving = ref(false)
 const error = ref('')
 const failed = ref<string[]>([])
 const saved = ref<string[]>([])
@@ -45,7 +46,8 @@ const title = computed(() => {
   if (d.kind === 'booking') return `Booking ${blNo.value}`
   return d.kind === 'invoice' ? `${INVOICE_KINDS[d.source]} invoice ${d.invoiceNo}` : `${SHIPPING_DOCS[d.docType]} ${d.refNo}`
 })
-const duplicateOf = computed(() => (doc.value?.kind === 'invoice' ? store.invoiceOwner(doc.value.invoiceNo) : undefined))
+// While it's being saved, the invoice is already on screen in its own job.
+const duplicateOf = computed(() => (doc.value?.kind === 'invoice' && !saving.value ? store.invoiceOwner(doc.value.invoiceNo) : undefined))
 const seaJobs = computed(() => store.sorted.filter((j) => ['sea_export', 'sea_export_local', 'sea_import'].includes(j.type)))
 /** How a value on the document compares with what the job already says. */
 function compare(id: string, value: string): { text: string; bad: boolean } | undefined {
@@ -103,6 +105,7 @@ function choose(e: Event) {
 }
 function drop(e: DragEvent) {
   dragging.value = false
+  if (busy.value || saving.value) return
   open([...(e.dataTransfer?.files ?? [])])
 }
 function changeType() {
@@ -110,8 +113,11 @@ function changeType() {
   suggestAll()
 }
 
-function apply() {
+async function apply() {
+  if (saving.value) return
   const d = doc.value!
+  const name = title.value
+  saving.value = true
   try {
     if (d.kind === 'invoice') {
       store.assertNewInvoice(d.invoiceNo)
@@ -126,9 +132,9 @@ function apply() {
       applyInvoice(job, { kind: d.source, supplier: d.supplier, invoiceNo: d.invoiceNo, date: d.date, fileName: fileName.value, lines, ...(payer.value === 'customer' && { paidByCustomer: true }) }, fields, d.containers)
     }
     let id = targetJob.value?.id
-    if (id) store.update(id, change)
-    else id = store.create(newType.value, jobNo.value, change)
-    saved.value.push(`${title.value} saved to ${store.byId(id)!.jobNo}`)
+    if (id) await store.update(id, change)
+    else id = await store.create(newType.value, jobNo.value, change)
+    saved.value.push(`${name} saved to ${store.byId(id)?.jobNo ?? 'the job'}`)
     if (current.value + 1 < queue.value.length) {
       show(current.value + 1)
       window.scrollTo({ top: 0 })
@@ -137,6 +143,8 @@ function apply() {
     } else queue.value = [] // Stay, so the files that couldn't be read are not missed.
   } catch (e) {
     error.value = `Not saved. ${(e as Error).message}`
+  } finally {
+    saving.value = false
   }
 }
 </script>
@@ -148,14 +156,14 @@ function apply() {
   <label class="drop" :class="{ over: dragging }" @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="drop">
     <strong>{{ busy ? 'Reading…' : 'Choose PDFs or drop them here' }}</strong>
     <span>You can add all the documents for a shipment at once. They're read on this device and aren't sent anywhere.</span>
-    <input type="file" accept="application/pdf,.pdf" multiple :disabled="busy" @change="choose" />
+    <input type="file" accept="application/pdf,.pdf" multiple :disabled="busy || saving" @change="choose" />
     <span>Layouts it knows so far: Sinokor booking and invoice, CMA CGM / CNC waybill, arrival notice and invoice, Superb Logistics invoice, JinkoSolar invoice and packing list, and Chinese Form E.</span>
   </label>
   <p v-for="f in failed" :key="f" class="error gap" role="alert">{{ f }}</p>
   <ul v-if="saved.length" class="saved" role="status"><li v-for="t in saved" :key="t">✓ {{ t }}</li></ul>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
 
-  <form v-if="doc" @submit.prevent="apply">
+  <form v-if="doc" :inert="saving" @submit.prevent="apply">
     <section>
       <p v-if="queue.length > 1" class="muted">Document {{ current + 1 }} of {{ queue.length }}</p>
       <h2>{{ title }}</h2>
@@ -230,9 +238,9 @@ function apply() {
       <div v-if="doc.kind === 'booking'" class="notice warn after"><strong>Not on this booking, to fill in yourself:</strong> {{ doc.missing.join(', ') }}.</div>
     </section>
     <div class="row after">
-      <button class="btn primary" :disabled="!!duplicateOf">{{ target === 'new' ? 'Create job' : `Save to ${targetJob?.jobNo}` }}</button>
-      <button v-if="current + 1 < queue.length" type="button" class="btn" @click="show(current + 1)">Skip this one</button>
-      <button type="button" class="btn" @click="queue = []">Cancel</button>
+      <button class="btn primary" :disabled="saving || !!duplicateOf">{{ saving ? 'Saving…' : target === 'new' ? 'Create job' : `Save to ${targetJob?.jobNo}` }}</button>
+      <button v-if="current + 1 < queue.length" type="button" class="btn" :disabled="saving" @click="show(current + 1)">Skip this one</button>
+      <button type="button" class="btn" :disabled="saving" @click="queue = []">Cancel</button>
     </div>
   </form>
 </template>
