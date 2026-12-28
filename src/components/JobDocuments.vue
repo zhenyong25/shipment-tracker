@@ -29,7 +29,7 @@ function setContainer(i: number, key: keyof Container, e: Event) {
   const value = (e.target as HTMLInputElement).value.trim()
   changeContainer(i, (containers, at) => (containers[at]![key] = value))
 }
-const addContainer = () => props.save((job) => job.containers.push({ no: '', delivery: '', advise: '', place: '' }))
+const addContainer = () => props.save((job) => job.containers.push({ no: '', seal: '', delivery: '', advise: '', place: '' }))
 const removeContainer = (i: number) => changeContainer(i, (containers, at) => containers.splice(at, 1))
 </script>
 
@@ -64,10 +64,10 @@ const removeContainer = (i: number) => changeContainer(i, (containers, at) => co
     <h2><ContainerIcon />Containers</h2>
     <div v-if="job.containers.length" class="scroll">
       <table class="costing">
-        <thead><tr><th>Container no</th><th>Delivery</th><th>C/advise</th><th>{{ def.containerPlace }}</th><th></th></tr></thead>
+        <thead><tr><th>Container no</th><th>Seal no</th><th>Delivery</th><th>C/advise</th><th>{{ def.containerPlace }}</th><th></th></tr></thead>
         <tbody>
           <tr v-for="(c, i) in job.containers" :key="i">
-            <td v-for="key in (['no', 'delivery', 'advise', 'place'] as const)" :key="key">
+            <td v-for="key in (['no', 'seal', 'delivery', 'advise', 'place'] as const)" :key="key">
               <input v-saved-value="c[key]" :aria-label="`Container ${i + 1} ${key}`" @change="setContainer(i, key, $event)" />
             </td>
             <td><button type="button" class="icon-btn danger" title="Remove" :aria-label="`Remove container ${c.no || i + 1}`" @click="removeContainer(i)"><Trash2 /></button></td>
