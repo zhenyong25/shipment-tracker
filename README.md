@@ -1,4 +1,4 @@
-# Shipment Tracker
+# RAF shipment tracker
 
 Tracks freight forwarding jobs from quotation to billing. Built with Vue 3, Pinia, Vue Router, TypeScript and Vite.
 
@@ -80,9 +80,15 @@ In the Cloudflare dashboard, create a Workers project from this GitHub repositor
 
 After that, merging to `main` publishes the app.
 
+## Logo
+
+Save the company logo as `src/assets/brand/logo.svg` (or `logo.png`, `logo.webp`). It then shows in the header and on the sign-in page. Until then the app writes out the name in `src/lib/brand.ts`.
+
 ## Credits
 
 - Shipping lanes: [searoute-js](https://www.npmjs.com/package/searoute-js) (MIT), from the marine network of Oak Ridge National Laboratory and Eurostat
+- Earth pictures (day, night lights, terrain): NASA Visible Earth, public domain, taken from [three-globe](https://www.npmjs.com/package/three-globe) (MIT)
+- Icons: [Lucide](https://lucide.dev) (ISC)
 - Coastlines: [world-atlas](https://github.com/topojson/world-atlas) (ISC), from Natural Earth
 - 3D: [three.js](https://threejs.org) (MIT). Font: [Figtree](https://github.com/erikdkennedy/figtree) (OFL)
 
