@@ -17,94 +17,94 @@ beforeEach(() => {
   localStorage.clear()
 })
 
-it('opens a job sheet from a booking, and keeps it after a reload', () => {
+it('opens a job sheet from a booking, and keeps it after a reload', async () => {
   const store = freshStore()
-  const id = store.create('sea_export', 'J1', (j) => applyBooking(j, { bookingNo: 'BK1', vessel: 'DEMO' }, 'b.pdf'))
+  const id = await store.create('sea_export', 'J1', (j) => applyBooking(j, { bookingNo: 'BK1', vessel: 'DEMO' }, 'b.pdf'))
   const job = freshStore().byId(id)!
   expect(job.fields.vessel).toBe('DEMO')
   expect(Object.keys(job.steps)).toEqual(['booking', 'job_sheet'])
   expect(nextStep(job)?.id).toBe('haulier')
 })
 
-it('finds the job by booking or MBL number, never by a near match', () => {
+it('finds the job by booking or MBL number, never by a near match', async () => {
   const store = freshStore()
-  store.create('sea_export', 'J1', (j) => (j.fields.bookingNo = 'SNKO276'))
-  store.create('sea_export', 'J2', (j) => (j.fields.mblNo = 'SNKO300'))
+  await store.create('sea_export', 'J1', (j) => (j.fields.bookingNo = 'SNKO276'))
+  await store.create('sea_export', 'J2', (j) => (j.fields.mblNo = 'SNKO300'))
   expect(store.byBlNo('snko276')?.jobNo).toBe('J1')
   expect(store.byBlNo('SNKO300')?.jobNo).toBe('J2')
   expect(store.byBlNo('SNKO275')).toBeUndefined()
   expect(store.byBlNo('')).toBeUndefined()
 })
 
-it('adds invoice costs to the costing, and only fills blank shipment details', () => {
+it('adds invoice costs to the costing, and only fills blank shipment details', async () => {
   const store = freshStore()
-  const id = store.create('sea_export', 'J1', (j) => (j.fields.vessel = 'KEEP ME'))
-  store.update(id, (j) => applyInvoice(j, invoice(), { vessel: 'OTHER', pod: 'QINGDAO' }, ['ABCU1234567']))
-  store.update(id, (j) => (j.charges[freight] = { cost: 10, amount: 150 }))
+  const id = await store.create('sea_export', 'J1', (j) => (j.fields.vessel = 'KEEP ME'))
+  await store.update(id, (j) => applyInvoice(j, invoice(), { vessel: 'OTHER', pod: 'QINGDAO' }, ['ABCU1234567']))
+  await store.update(id, (j) => (j.charges[freight] = { cost: 10, amount: 150 }))
   const job = store.byId(id)!
   expect(job.fields).toMatchObject({ vessel: 'KEEP ME', pod: 'QINGDAO' })
   expect(job.steps.carrier_invoice).toBeTruthy()
   expect(totals(job)).toMatchObject({ cost: 95.13, amount: 150, profit: 54.87 })
   expect(() => store.assertNewInvoice('inv1')).toThrow('already in job J1')
-  store.update(id, (j) => removeInvoice(j, 'INV1'))
+  await store.update(id, (j) => removeInvoice(j, 'INV1'))
   expect(totals(store.byId(id)!).cost).toBe(10)
   expect(store.byId(id)!.steps.carrier_invoice).toBeUndefined()
 })
 
-it('gives no profit for USD entries until there is a rate', () => {
+it('gives no profit for USD entries until there is a rate', async () => {
   const store = freshStore()
-  const id = store.create('sea_export', 'J1', (j) => (j.charges[freight] = { costUsd: 100, amountUsd: 120 }))
+  const id = await store.create('sea_export', 'J1', (j) => (j.charges[freight] = { costUsd: 100, amountUsd: 120 }))
   expect(totals(store.byId(id)!).profit).toBeNull()
-  store.update(id, (j) => (j.fxRate = 4.25))
+  await store.update(id, (j) => (j.fxRate = 4.25))
   expect(totals(store.byId(id)!).profit).toBe(85)
 })
 
-it('numbers jobs per type and month, and rejects a number already used', () => {
+it('numbers jobs per type and month, and rejects a number already used', async () => {
   const store = freshStore()
   const now = new Date(2026, 11, 28)
   expect(store.suggestJobNo('sea_export', now)).toBe('SE-2612-001')
-  store.create('sea_export', 'SE-2612-009')
+  await store.create('sea_export', 'SE-2612-009')
   expect(store.suggestJobNo('sea_export', now)).toBe('SE-2612-010')
   expect(store.suggestJobNo('air_import', now)).toBe('AI-2612-001')
-  expect(() => store.create('sea_export', 'se-2612-009')).toThrow('already used')
+  await expect(store.create('sea_export', 'se-2612-009')).rejects.toThrow('already used')
 })
 
-it('warns about the SI near the cut-off, until it is ticked', () => {
+it('warns about the SI near the cut-off, until it is ticked', async () => {
   const store = freshStore()
-  const id = store.create('sea_export', 'J1', (j) => Object.assign(j.fields, { etdPol: '2030-01-11', siCutoff: '2030-01-08T12:00' }))
+  const id = await store.create('sea_export', 'J1', (j) => Object.assign(j.fields, { etdPol: '2030-01-11', siCutoff: '2030-01-08T12:00' }))
   expect(dueLabel(store.byId(id)!, new Date(2030, 0, 4))).toBe('')
   expect(dueLabel(store.byId(id)!, new Date(2030, 0, 5))).toBe('SI due')
-  store.update(id, (j) => (j.steps.si = '2030-01-05'))
+  await store.update(id, (j) => (j.steps.si = '2030-01-05'))
   expect(dueLabel(store.byId(id)!, new Date(2030, 0, 5))).toBe('')
 })
 
-it('leaves the job unchanged when saving fails', () => {
+it('leaves the job unchanged when saving fails', async () => {
   const store = freshStore()
-  const id = store.create('sea_export', 'J1')
+  const id = await store.create('sea_export', 'J1')
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full') })
-  expect(() => store.update(id, (j) => (j.fields.vessel = 'X'))).toThrow('full')
+  await expect(store.update(id, (j) => (j.fields.vessel = 'X'))).rejects.toThrow('full')
   expect(store.byId(id)!.fields.vessel).toBeUndefined()
 })
 
-it('sets unreadable data aside instead of losing it', () => {
+it('sets unreadable data aside instead of losing it', async () => {
   localStorage.setItem('shipment-tracker:jobs:v1', '{broken')
   expect(freshStore().jobs).toEqual([])
   expect(localStorage.getItem('shipment-tracker:jobs:v1:unreadable')).toBe('{broken')
 })
 
-it('runs an import job through its own steps', () => {
+it('runs an import job through its own steps', async () => {
   const store = freshStore()
   const charge = CHARGES.sea_import[0]!.id
   const agent = (no: string): SupplierInvoice => ({ ...invoice(no), kind: 'agent', lines: [{ ...invoice().lines[0]!, chargeId: charge }] })
-  const id = store.create('sea_import', 'I1', (j) => Object.assign(j.fields, { etdPol: '2020-01-01' }))
+  const id = await store.create('sea_import', 'I1', (j) => Object.assign(j.fields, { etdPol: '2020-01-01' }))
   expect(nextStep(store.byId(id)!)?.id).toBe('im_bl')
   expect(dueLabel(store.byId(id)!)).toBe('')
-  store.update(id, (j) => { applyInvoice(j, agent('A1')); applyInvoice(j, agent('A2')) })
+  await store.update(id, (j) => { applyInvoice(j, agent('A1')); applyInvoice(j, agent('A2')) })
   expect(Object.keys(store.byId(id)!.steps)).toEqual(['im_agent_invoice'])
-  store.update(id, (j) => applyInvoice(j, { ...agent('T1'), kind: 'haulier' }))
+  await store.update(id, (j) => applyInvoice(j, { ...agent('T1'), kind: 'haulier' }))
   expect(Object.keys(store.byId(id)!.steps).sort()).toEqual(['im_agent_invoice', 'im_transport', 'im_transport_invoice'])
-  store.update(id, (j) => removeInvoice(j, 'A1'))
+  await store.update(id, (j) => removeInvoice(j, 'A1'))
   expect(store.byId(id)!.steps.im_agent_invoice).toBeTruthy()
-  store.update(id, (j) => { removeInvoice(j, 'A2'); removeInvoice(j, 'T1') })
+  await store.update(id, (j) => { removeInvoice(j, 'A2'); removeInvoice(j, 'T1') })
   expect(Object.keys(store.byId(id)!.steps)).toEqual(['im_transport'])
 })
