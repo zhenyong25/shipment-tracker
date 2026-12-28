@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { CHARGES, type ChargeRow } from '../lib/charges'
-import { formatDate, invoiceLinesFor, invoiceTotal, money, sum, totals, type ChargeEntry, type Job } from '../lib/job'
-import { JOB_TYPES } from '../lib/jobTypes'
+import InvoiceForm from './InvoiceForm.vue'
+import { formatDate, invoiceKind, invoiceLinesFor, invoiceTotal, money, sum, totals, type ChargeEntry, type Job } from '../lib/job'
+import { INVOICE_KINDS, JOB_TYPES } from '../lib/jobTypes'
 import { removeInvoice } from '../stores/jobs'
 
 const props = defineProps<{ job: Job; save: (change: (job: Job) => void) => void }>()
@@ -11,6 +12,7 @@ const usd = computed(() => JOB_TYPES[props.job.type].usd)
 const total = computed(() => totals(props.job))
 const rows = computed(() => CHARGES[props.job.type].map((row) => ({ row, entry: props.job.charges[row.id] ?? {}, lines: invoiceLinesFor(props.job, row.id) })))
 const isUsed = (r: { entry: ChargeEntry; lines: unknown[] }) => r.lines.length > 0 || Object.keys(r.entry).length > 0
+const adding = ref(false)
 const showAll = ref(!rows.value.some(isUsed))
 const shown = computed(() => (showAll.value ? rows.value : rows.value.filter(isUsed)))
 
@@ -58,11 +60,19 @@ const columns = computed(() =>
       <input type="number" step="0.0001" min="0" :value="job.fxRate" @change="setRate" /></label></div>
   </dl>
 
-  <section v-if="job.invoices.length">
-    <h2>Carrier invoices</h2>
-    <ul class="invoices">
+  <section>
+    <div class="head">
+      <h2>Supplier invoices</h2>
+      <div class="row">
+        <RouterLink to="/upload" class="btn">Upload PDF</RouterLink>
+        <button v-if="!adding" type="button" class="btn" @click="adding = true">Enter by hand</button>
+      </div>
+    </div>
+    <InvoiceForm v-if="adding" :job="job" @close="adding = false" />
+    <p v-if="!job.invoices.length && !adding" class="muted">None yet.</p>
+    <ul v-if="job.invoices.length" class="invoices">
       <li v-for="inv in job.invoices" :key="inv.invoiceNo">
-        <span><strong>{{ inv.invoiceNo }}</strong> · {{ formatDate(inv.date) }} · RM {{ money(invoiceTotal(inv)) }}<small>{{ inv.fileName }}</small></span>
+        <span><strong>{{ inv.invoiceNo }}</strong> · {{ formatDate(inv.date) }} · RM {{ money(invoiceTotal(inv)) }}<small>{{ INVOICE_KINDS[invoiceKind(inv)] }}<template v-if="inv.supplier">: {{ inv.supplier }}</template> · {{ inv.fileName || 'entered by hand' }}</small></span>
         <button type="button" class="btn" @click="confirmRemove(inv.invoiceNo)">Remove</button>
       </li>
     </ul>
