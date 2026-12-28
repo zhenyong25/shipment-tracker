@@ -1,0 +1,10 @@
+{
+  // The name must match the project name in the Cloudflare dashboard.
+  "name": "shipment-tracker",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Lets a link such as /shipments/123 open directly.
+    "not_found_handling": "single-page-application"
+  }
+}
