@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { Coins, Eye, ListFilter, Pencil, ReceiptText, Signature, Trash2, TrendingDown, TrendingUp, Upload, Wallet } from '@lucide/vue'
+import { BadgeCheck, Coins, Eye, ListFilter, Pencil, ReceiptText, Signature, Trash2, Undo2, Upload } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { CHARGES, type ChargeRow } from '../lib/charges'
 import { ask } from '../lib/confirm'
 import { FILE_KINDS, viewing } from '../lib/files'
 import InvoiceForm from './InvoiceForm.vue'
-import { formatDate, invoiceKind, invoiceLinesFor, invoiceTotal, money, sum, totals, type ChargeEntry, type Job } from '../lib/job'
+import { formatDate, invoiceKind, invoiceLinesFor, invoiceTotal, money, overPlan, sum, toDateString, type ChargeEntry, type Job } from '../lib/job'
 import { INVOICE_KINDS, JOB_TYPES } from '../lib/jobTypes'
 import { vSavedValue } from '../lib/savedValue'
 import { removeInvoice } from '../stores/jobs'
@@ -13,7 +13,7 @@ import { removeInvoice } from '../stores/jobs'
 const props = defineProps<{ job: Job; save: (change: (job: Job) => void) => void }>()
 
 const usd = computed(() => JOB_TYPES[props.job.type].usd)
-const total = computed(() => totals(props.job))
+const overBy = computed(() => new Map(overPlan(props.job).map((o) => [o.chargeId, o.over])))
 const rows = computed(() => CHARGES[props.job.type].map((row) => ({ row, entry: props.job.charges[row.id] ?? {}, lines: invoiceLinesFor(props.job, row.id) })))
 const isUsed = (r: { entry: ChargeEntry; lines: unknown[] }) => r.lines.length > 0 || Object.keys(r.entry).length > 0
 const adding = ref(false)
@@ -43,6 +43,14 @@ const pdfOf = (no: string) => props.job.files?.find((f) => FILE_KINDS[f.kind].gr
 async function confirmRemove(no: string) {
   if (await ask(`Remove invoice ${no}?`, 'Its costs are taken off this job too.', 'Remove invoice')) props.save((job) => removeInvoice(job, no))
 }
+function setPaid(no: string, paid: boolean) {
+  props.save((job) => {
+    const invoice = job.invoices.find((i) => i.invoiceNo === no)
+    if (!invoice) throw new Error('Someone else removed this invoice.')
+    if (paid) invoice.paidOn ??= toDateString(new Date())
+    else delete invoice.paidOn
+  })
+}
 const hasTax = computed(() => CHARGES[props.job.type].some((c) => c.tax))
 function setName(id: string, e: Event) {
   const value = (e.target as HTMLInputElement).value.trim()
@@ -53,24 +61,12 @@ function setName(id: string, e: Event) {
 }
 const columns = computed(() =>
   usd.value
-    ? ([['cost', 'Cost (RM)'], ['amount', 'Amount (RM)'], ['costUsd', 'Cost (USD)'], ['amountUsd', 'Amount (USD)']] as const)
-    : ([['cost', 'Cost (RM)'], ['amount', 'Amount (RM)']] as const),
+    ? ([['planned', 'Planned (RM)'], ['cost', 'Cost (RM)'], ['amount', 'Amount (RM)'], ['costUsd', 'Cost (USD)'], ['amountUsd', 'Amount (USD)']] as const)
+    : ([['planned', 'Planned (RM)'], ['cost', 'Cost (RM)'], ['amount', 'Amount (RM)']] as const),
 )
 </script>
 
 <template>
-  <dl class="facts cards">
-    <div><dt><Wallet />Total cost</dt><dd>RM {{ money(total.cost) }}<template v-if="total.costUsd"> + USD {{ money(total.costUsd) }}</template></dd></div>
-    <div><dt><Coins />Total to bill</dt><dd>RM {{ money(total.amount) }}<template v-if="total.amountUsd"> + USD {{ money(total.amountUsd) }}</template></dd></div>
-    <div><dt><component :is="(total.profit ?? 0) < 0 ? TrendingDown : TrendingUp" />Profit</dt>
-      <dd v-if="total.profit === null">Enter the USD rate</dd>
-      <dd v-else-if="total.amount === 0 && total.amountUsd === 0">Nothing billed yet</dd>
-      <dd v-else :class="{ loss: total.profit < 0 }">RM {{ money(total.profit) }}</dd>
-    </div>
-    <div v-if="usd"><label class="rate">USD to RM rate, for the USD columns
-      <input type="number" step="0.0001" min="0" v-saved-value="job.fxRate" @change="setRate" /></label></div>
-  </dl>
-
   <section>
     <div class="head">
       <h2><ReceiptText />Supplier invoices</h2>
@@ -85,7 +81,8 @@ const columns = computed(() =>
       <li v-for="inv in job.invoices" :key="inv.invoiceNo">
         <span><strong>{{ inv.invoiceNo }}</strong> · {{ formatDate(inv.date) }} · RM {{ money(invoiceTotal(inv)) }}<small>{{ INVOICE_KINDS[invoiceKind(inv)] }}<template v-if="inv.supplier">: {{ inv.supplier }}</template> · {{ inv.fileName || 'entered by hand' }}</small>
           <small v-if="inv.paidByCustomer"><strong>Paid by the customer, so not in your costs</strong></small></span>
-        <span class="file-tools"><button v-if="pdfOf(inv.invoiceNo)" type="button" class="icon-btn" title="View PDF" :aria-label="`View PDF of invoice ${inv.invoiceNo}`" @click="viewing = pdfOf(inv.invoiceNo)"><Eye /></button>
+        <span class="file-tools"><template v-if="!inv.paidByCustomer"><span v-if="inv.paidOn" class="badge done"><BadgeCheck />Paid {{ formatDate(inv.paidOn) }}</span><button v-if="inv.paidOn" type="button" class="icon-btn" title="Not paid yet" :aria-label="`Mark invoice ${inv.invoiceNo} as not paid`" @click="setPaid(inv.invoiceNo, false)"><Undo2 /></button><button v-else type="button" class="btn small" :aria-label="`Mark invoice ${inv.invoiceNo} as paid`" @click="setPaid(inv.invoiceNo, true)">Mark paid</button></template>
+        <button v-if="pdfOf(inv.invoiceNo)" type="button" class="icon-btn" title="View PDF" :aria-label="`View PDF of invoice ${inv.invoiceNo}`" @click="viewing = pdfOf(inv.invoiceNo)"><Eye /></button>
         <button type="button" class="icon-btn danger" :aria-label="`Remove invoice ${inv.invoiceNo}`" title="Remove" @click="confirmRemove(inv.invoiceNo)"><Trash2 /></button></span>
       </li>
     </ul>
@@ -95,8 +92,10 @@ const columns = computed(() =>
     <div class="head">
       <div>
         <h2><Coins />Charges</h2>
-        <p class="muted">Cost is what you pay. Amount is what you bill the customer.</p>
+        <p class="muted">Planned is what you expect to pay. It counts as the cost until the real cost is in. Amount is what you bill the customer.</p>
       </div>
+      <label v-if="usd" class="rate">USD to RM rate for this job
+        <input type="number" step="0.0001" min="0" v-saved-value="job.fxRate" @change="setRate" /></label>
       <button type="button" class="btn" @click="showAll = !showAll"><ListFilter />{{ showAll ? 'Show used charges only' : `Show all ${rows.length} charges` }}</button>
     </div>
     <p v-if="!shown.length" class="muted">No charges entered yet.</p>
@@ -118,6 +117,7 @@ const columns = computed(() =>
                 <strong v-if="key === 'cost' && r.lines.length" class="from-invoice">{{ money(sum(r.lines.map((l) => l.myr))) }}</strong>
                 <input type="number" step="0.01" :aria-label="`${r.row.label}, ${key === 'cost' && r.lines.length ? 'extra ' : ''}${label}`"
                   :placeholder="key === 'cost' && r.lines.length ? 'Extra' : ''" v-saved-value="r.entry[key]" @change="setEntry(r.row, key, $event)" />
+                <small v-if="key === 'cost' && overBy.has(r.row.id)" class="loss">{{ money(overBy.get(r.row.id)!) }} over plan</small>
               </td>
             </tr>
           </template>

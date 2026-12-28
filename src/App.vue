@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CloudUpload, FolderOpen, Globe2, LayoutList, LoaderCircle, Plus, TriangleAlert, X } from '@lucide/vue'
+import { CircleDollarSign, CloudUpload, FolderOpen, Globe2, LayoutList, LoaderCircle, Plus, TriangleAlert, X } from '@lucide/vue'
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import BrandMark from './components/BrandMark.vue'
@@ -31,7 +31,8 @@ const immersive = computed(() => signedOut.value || (inside.value && !!route.met
           <RouterLink to="/"><Globe2 />Globe</RouterLink>
           <RouterLink to="/jobs"><LayoutList />Jobs</RouterLink>
           <RouterLink to="/documents"><FolderOpen />Documents</RouterLink>
-          <RouterLink to="/jobs/new"><Plus />New job</RouterLink>
+          <RouterLink to="/money"><CircleDollarSign />Money</RouterLink>
+          <RouterLink to="/jobs/new" class="add-job"><Plus />New job</RouterLink>
         </nav>
         <span v-if="store.pending.length" class="saving" role="status"><LoaderCircle class="spin" />Saving…</span>
         <RouterLink to="/upload" class="btn primary"><CloudUpload /><span>Upload<span class="long"> document</span></span></RouterLink>
