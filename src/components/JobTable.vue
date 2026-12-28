@@ -3,9 +3,10 @@ import { ArrowRight, Check, ChevronRight, CircleDot, TriangleAlert } from '@luci
 import { customer, dueLabel, formatDate, nextStep, progressLabel, type Job } from '../lib/job'
 import { stepIcon, TYPE_ICONS } from '../lib/icons'
 import { isImport, JOB_TYPES } from '../lib/jobTypes'
+import PlaceName from './PlaceName.vue'
 import FreeBadge from './FreeBadge.vue'
 import { urgentContainers } from '../lib/freeTime'
-import { hasVoyage } from '../lib/voyage'
+import { hasVoyage, isAir } from '../lib/voyage'
 
 /** With `picking`, each job has a box to tick. */
 defineProps<{ jobs: Job[]; picking?: boolean }>()
@@ -25,7 +26,7 @@ const done = (j: Job) => JOB_TYPES[j.type].steps.filter((s) => j.steps[s.id]).le
           <span><RouterLink :to="`/jobs/${j.id}`" class="ref">{{ j.jobNo }}</RouterLink><small>{{ JOB_TYPES[j.type].label }}</small></span></span></td>
         <td>{{ customer(j) || 'Not set' }}</td>
         <td>{{ j.fields.vessel }}<small v-if="j.fields.bookingNo || j.fields.mblNo">{{ j.fields.bookingNo || j.fields.mblNo }}</small></td>
-        <td><template v-if="j.fields.pol || j.fields.pod">{{ j.fields.pol || '?' }} <ArrowRight class="arrow" aria-label="to" /> {{ j.fields.pod || '?' }}</template><template v-else>Not set</template></td>
+        <td><template v-if="j.fields.pol || j.fields.pod"><PlaceName :place="j.fields.pol" :air="isAir(j)" :name="j.fields.pol || '?'" /> <ArrowRight class="arrow" aria-label="to" /> <PlaceName :place="j.fields.pod" :air="isAir(j)" :name="j.fields.pod || '?'" /></template><template v-else>Not set</template></td>
         <td class="eta"><small>{{ isImport(j.type) ? 'ETA' : 'ETD' }}</small>{{ formatDate(isImport(j.type) ? j.fields.etaPod : j.fields.etdPol) }}</td>
         <td class="next-cell"><span class="badges">
           <span class="badge" :class="{ done: j.completed }"><component :is="stepIcon(nextStep(j)!.id)" v-if="!j.completed && nextStep(j)" /><Check v-else-if="j.completed || JOB_TYPES[j.type].steps.length" /><CircleDot v-else />{{ progressLabel(j) }}</span>

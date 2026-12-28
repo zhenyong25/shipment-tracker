@@ -11,6 +11,7 @@ import dayUrl from '../assets/earth/day.webp'
 import nightUrl from '../assets/earth/night.webp'
 import reliefUrl from '../assets/earth/relief.webp'
 import { seaRoute, type Point } from './seaRoute'
+import { flagUrl } from './flags'
 import type { Place } from './ports'
 import type { ShipLook, ShipSize } from './ships'
 import type { Direction } from './voyage'
@@ -607,12 +608,18 @@ export class Globe {
 
   /** Puts the names next to the ports and the ship. */
   private write() {
-    const show = (label: HTMLElement, text: string, at?: THREE.Vector3) => {
+    const show = (label: HTMLElement, text: string, at?: THREE.Vector3, country = '') => {
       const visible = !!at && this.inView(at)
       label.hidden = !visible
       if (!visible) return
       const p = at.clone().project(this.camera)
-      if (label.textContent !== text) label.replaceChildren(Object.assign(document.createElement('b'), { textContent: text }))
+      if (label.textContent !== text) {
+        const name = document.createElement('b')
+        const flag = flagUrl(country)
+        if (flag) name.append(Object.assign(document.createElement('img'), { className: 'flag', src: flag, alt: '', width: 21, height: 14 }))
+        name.append(text)
+        label.replaceChildren(name)
+      }
       const x = ((p.x + 1) / 2) * this.box.clientWidth
       // Near the right edge, the name goes on the other side of its dot.
       const name = label.firstElementChild as HTMLElement
@@ -620,8 +627,8 @@ export class Globe {
       label.style.transform = `translate(${x}px, ${((1 - p.y) / 2) * this.box.clientHeight}px)`
     }
     const d = this.selected ? this.drawn.get(this.selected) : undefined
-    show(this.labels.from, d?.voyage.from.name ?? '', d?.path[0])
-    show(this.labels.to, d?.voyage.to.name ?? '', d?.path.at(-1))
+    show(this.labels.from, d?.voyage.from.name ?? '', d?.path[0], d?.voyage.from.country)
+    show(this.labels.to, d?.voyage.to.name ?? '', d?.path.at(-1), d?.voyage.to.country)
     const h = this.hovered && this.hovered !== this.selected ? this.drawn.get(this.hovered) : undefined
     show(this.labels.craft, h?.voyage.label ?? '', h?.craft.position)
   }

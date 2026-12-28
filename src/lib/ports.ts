@@ -1,7 +1,7 @@
 /** Where the ports and airports on the map are. Add a line here when the map doesn't know a place. */
-export interface Place { name: string; lat: number; lon: number; air: boolean }
+export interface Place { name: string; lat: number; lon: number; air: boolean; /** Two letters, such as MY. */ country: string }
 
-// Name | latitude | longitude | other names and codes, separated by commas
+// Name | latitude | longitude | other names and codes, separated by commas. The country is the start of a seaport's code, as in MYPKG.
 const SEAPORTS = `
 Port Klang|3.00|101.35|Port Kelang,Klang,Kelang,Westport,Northport,MYPKG
 Penang|5.41|100.36|Butterworth,Georgetown,MYPEN
@@ -115,65 +115,66 @@ Brisbane|-27.38|153.17|AUBNE
 Auckland|-36.84|174.78|NZAKL
 Tauranga|-37.66|176.18|NZTRG
 `
+// The same, with the country at the end
 const AIRPORTS = `
-Kuala Lumpur|2.75|101.71|KUL,KLIA,Sepang
-Subang|3.13|101.55|SZB
-Penang|5.30|100.28|PEN
-Johor Bahru|1.64|103.67|JHB,Senai
-Kuching|1.48|110.34|KCH
-Kota Kinabalu|5.94|116.05|BKI
-Singapore|1.36|103.99|SIN,Changi
-Bangkok|13.69|100.75|BKK,Suvarnabhumi
-Ho Chi Minh City|10.82|106.65|SGN,Ho Chi Minh
-Hanoi|21.22|105.81|HAN
-Jakarta|-6.13|106.66|CGK
-Surabaya|-7.38|112.79|SUB
-Manila|14.51|121.02|MNL
-Hong Kong|22.31|113.92|HKG
-Shenzhen|22.64|113.81|SZX
-Guangzhou|23.39|113.31|CAN
-Xiamen|24.54|118.13|XMN
-Shanghai|31.14|121.81|PVG
-Beijing|40.08|116.58|PEK,Peking
-Taipei|25.08|121.23|TPE,Taoyuan
-Seoul|37.46|126.44|ICN,Incheon
-Tokyo Narita|35.77|140.39|NRT,Narita,Tokyo
-Tokyo Haneda|35.55|139.78|HND,Haneda
-Osaka|34.43|135.24|KIX,Kansai
-Nagoya|34.86|136.81|NGO
-Dhaka|23.84|90.40|DAC
-Colombo|7.18|79.88|CMB
-Chennai|12.99|80.17|MAA
-Bengaluru|13.20|77.71|BLR,Bangalore
-Mumbai|19.09|72.87|BOM
-Delhi|28.57|77.10|DEL,New Delhi
-Dubai|25.25|55.36|DXB
-Doha|25.27|51.61|DOH
-Istanbul|41.26|28.74|IST
-Frankfurt|50.03|8.57|FRA
-Luxembourg|49.63|6.21|LUX
-Amsterdam|52.31|4.76|AMS,Schiphol
-Paris|49.01|2.55|CDG,Charles de Gaulle
-Milan|45.63|8.72|MXP,Malpensa
-London|51.47|-0.45|LHR,Heathrow
-Los Angeles|33.94|-118.41|LAX
-San Francisco|37.62|-122.38|SFO
-Chicago|41.97|-87.91|ORD
-New York|40.64|-73.78|JFK
-Anchorage|61.17|-150.00|ANC
-Toronto|43.68|-79.63|YYZ
-Perth|-31.94|115.97|PER
-Melbourne|-37.67|144.84|MEL
-Sydney|-33.95|151.18|SYD
-Brisbane|-27.38|153.12|BNE
-Auckland|-37.01|174.79|AKL
+Kuala Lumpur|2.75|101.71|KUL,KLIA,Sepang|MY
+Subang|3.13|101.55|SZB|MY
+Penang|5.30|100.28|PEN|MY
+Johor Bahru|1.64|103.67|JHB,Senai|MY
+Kuching|1.48|110.34|KCH|MY
+Kota Kinabalu|5.94|116.05|BKI|MY
+Singapore|1.36|103.99|SIN,Changi|SG
+Bangkok|13.69|100.75|BKK,Suvarnabhumi|TH
+Ho Chi Minh City|10.82|106.65|SGN,Ho Chi Minh|VN
+Hanoi|21.22|105.81|HAN|VN
+Jakarta|-6.13|106.66|CGK|ID
+Surabaya|-7.38|112.79|SUB|ID
+Manila|14.51|121.02|MNL|PH
+Hong Kong|22.31|113.92|HKG|HK
+Shenzhen|22.64|113.81|SZX|CN
+Guangzhou|23.39|113.31|CAN|CN
+Xiamen|24.54|118.13|XMN|CN
+Shanghai|31.14|121.81|PVG|CN
+Beijing|40.08|116.58|PEK,Peking|CN
+Taipei|25.08|121.23|TPE,Taoyuan|TW
+Seoul|37.46|126.44|ICN,Incheon|KR
+Tokyo Narita|35.77|140.39|NRT,Narita,Tokyo|JP
+Tokyo Haneda|35.55|139.78|HND,Haneda|JP
+Osaka|34.43|135.24|KIX,Kansai|JP
+Nagoya|34.86|136.81|NGO|JP
+Dhaka|23.84|90.40|DAC|BD
+Colombo|7.18|79.88|CMB|LK
+Chennai|12.99|80.17|MAA|IN
+Bengaluru|13.20|77.71|BLR,Bangalore|IN
+Mumbai|19.09|72.87|BOM|IN
+Delhi|28.57|77.10|DEL,New Delhi|IN
+Dubai|25.25|55.36|DXB|AE
+Doha|25.27|51.61|DOH|QA
+Istanbul|41.26|28.74|IST|TR
+Frankfurt|50.03|8.57|FRA|DE
+Luxembourg|49.63|6.21|LUX|LU
+Amsterdam|52.31|4.76|AMS,Schiphol|NL
+Paris|49.01|2.55|CDG,Charles de Gaulle|FR
+Milan|45.63|8.72|MXP,Malpensa|IT
+London|51.47|-0.45|LHR,Heathrow|GB
+Los Angeles|33.94|-118.41|LAX|US
+San Francisco|37.62|-122.38|SFO|US
+Chicago|41.97|-87.91|ORD|US
+New York|40.64|-73.78|JFK|US
+Anchorage|61.17|-150.00|ANC|US
+Toronto|43.68|-79.63|YYZ|CA
+Perth|-31.94|115.97|PER|AU
+Melbourne|-37.67|144.84|MEL|AU
+Sydney|-33.95|151.18|SYD|AU
+Brisbane|-27.38|153.12|BNE|AU
+Auckland|-37.01|174.79|AKL|NZ
 `
 const plain = (s: string) => ` ${s.toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim()} `
 
 const read = (list: string, air: boolean) =>
   list.trim().split('\n').flatMap((line) => {
-    const [name, lat, lon, others] = line.split('|') as [string, string, string, string]
-    const place: Place = { name, lat: Number(lat), lon: Number(lon), air }
+    const [name, lat, lon, others, land] = line.split('|') as [string, string, string, string, string?]
+    const place: Place = { name, lat: Number(lat), lon: Number(lon), air, country: land ?? others.split(',').find((x) => /^[A-Z]{5}$/.test(x))!.slice(0, 2) }
     return [name, ...others.split(',')].map((alias) => ({ alias: plain(alias), place }))
   })
 const byLength = (a: { alias: string }, b: { alias: string }) => b.alias.length - a.alias.length

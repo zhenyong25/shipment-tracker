@@ -3,6 +3,7 @@ import { ArrowRight, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, Pause, Plane,
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BrandMark from '../components/BrandMark.vue'
+import PlaceName from '../components/PlaceName.vue'
 import type { GlobeVoyage, Inset } from '../lib/globe'
 import { VERSION } from '../config'
 import { eventsOf, FEATURED, passed, stage, TOUR } from '../lib/tour'
@@ -107,7 +108,7 @@ onBeforeUnmount(() => observer.disconnect())
         <div class="scene-routes" role="group" aria-label="Fly to an example route">
           <button v-for="r in routes" :key="r.id" :ref="(el) => { if (el) cards.set(r.id, el as HTMLElement) }" type="button" :class="r.direction" :aria-pressed="featured === r.id" @click="pick(r.id)">
             <span class="leg-top"><small>{{ r.air ? 'Air' : 'Sea' }} {{ r.direction }}</small><small class="leg-stage" :class="{ near: stages[r.id]!.startsWith('Arriv') }" aria-hidden="true">{{ stages[r.id] }}</small></span>
-            <strong>{{ r.from.name }} <ArrowRight aria-label="to" /> {{ r.to.name }}</strong>
+            <strong><PlaceName :country="r.from.country" :name="r.from.name" /> <ArrowRight aria-label="to" /> <PlaceName :country="r.to.country" :name="r.to.name" /></strong>
             <span class="leg-line" aria-hidden="true"><i></i><span><Plane v-if="r.air" /><Ship v-else /></span></span>
           </button>
         </div>

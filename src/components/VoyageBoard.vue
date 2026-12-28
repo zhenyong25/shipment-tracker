@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PlaceName from './PlaceName.vue'
 import { ArrowRight, Check, ChevronDown, CircleHelp, Clock, ExternalLink, MapPinOff, Plane, Ship, TriangleAlert } from '@lucide/vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { customer, formatDate } from '../lib/job'
@@ -36,7 +37,7 @@ const missing = (x: Trip) => {
         <button type="button" class="trip-head" :aria-expanded="x.job.id === selected" @click="selected = selected === x.job.id ? null : x.job.id">
           <span class="tile"><component :is="TYPE_ICONS[x.job.type]" /></span>
           <span class="trip-text">
-            <strong>{{ x.from?.name ?? (x.job.fields.pol || '?') }} <ArrowRight aria-label="to" /> {{ x.to?.name ?? (x.job.fields.pod || '?') }}</strong>
+            <strong><PlaceName :place="x.job.fields.pol" :air="isAir(x.job)" :name="x.from?.name ?? (x.job.fields.pol || '?')" /> <ArrowRight aria-label="to" /> <PlaceName :place="x.job.fields.pod" :air="isAir(x.job)" :name="x.to?.name ?? (x.job.fields.pod || '?')" /></strong>
             <span class="trip-sub">{{ direction(x.job) === 'import' ? 'Import' : 'Export' }} {{ x.job.jobNo }}<template v-if="customer(x.job)"> · {{ customer(x.job) }}</template></span>
           </span>
           <ChevronDown class="chevron" />

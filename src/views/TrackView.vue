@@ -2,6 +2,7 @@
 import { ArrowRight, Check, Container, FileText, LoaderCircle, Plane, RefreshCw, SearchX, Ship } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import BrandMark from '../components/BrandMark.vue'
+import PlaceName from '../components/PlaceName.vue'
 import { formatDate, toDateString, type Job } from '../lib/job'
 import { isImport } from '../lib/jobTypes'
 import { fetchTracking, milestones, type PublicJob } from '../lib/tracking'
@@ -59,9 +60,9 @@ const facts = computed(() => {
         <template v-if="hasVoyage(asJob)">
           <div class="follow-line" role="img" :aria-label="trip.text"><i :style="{ width: `${(job.completed ? 1 : trip.fraction) * 100}%` }"></i><component :is="air ? Plane : Ship" :style="{ left: `${(job.completed ? 1 : trip.fraction) * 100}%` }" /></div>
           <div class="follow-ends">
-            <div><strong>{{ job.fields.pol || 'Origin' }}</strong><span>ETD {{ job.fields.etdPol ? formatDate(job.fields.etdPol.slice(0, 10)) : 'not known yet' }}</span></div>
+            <div><strong><PlaceName :place="job.fields.pol" :air="air" :name="job.fields.pol || 'Origin'" /></strong><span>ETD {{ job.fields.etdPol ? formatDate(job.fields.etdPol.slice(0, 10)) : 'not known yet' }}</span></div>
             <ArrowRight aria-hidden="true" />
-            <div><strong>{{ job.fields.pod || 'Destination' }}</strong><span>ETA {{ job.fields.etaPod ? formatDate(job.fields.etaPod.slice(0, 10)) : 'not known yet' }}</span></div>
+            <div><strong><PlaceName :place="job.fields.pod" :air="air" :name="job.fields.pod || 'Destination'" /></strong><span>ETA {{ job.fields.etaPod ? formatDate(job.fields.etaPod.slice(0, 10)) : 'not known yet' }}</span></div>
           </div>
           <small>Dates can change. The position is estimated from them.</small>
         </template>
