@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Container as ContainerIcon, FileCheck2, FileText, ListChecks, Plus, Trash2 } from '@lucide/vue'
 import { computed } from 'vue'
 import { docKey, formatDate, toDateString, type Container, type Job } from '../lib/job'
 import { JOB_TYPES } from '../lib/jobTypes'
@@ -34,15 +35,16 @@ const removeContainer = (i: number) => changeContainer(i, (containers, at) => co
 
 <template>
   <section v-if="job.received?.length">
-    <h2>Documents received</h2>
+    <h2><FileCheck2 />Documents received</h2>
     <ul class="invoices">
       <li v-for="d in job.received" :key="d.type + d.refNo">
-        <span><strong>{{ SHIPPING_DOCS[d.type] }}</strong> · {{ d.refNo }}<small>{{ d.fileName }} · added {{ formatDate(d.date) }}. The file itself isn't stored.</small></span>
+        <span class="tile"><FileText /></span>
+        <span class="fill"><strong>{{ SHIPPING_DOCS[d.type] }}</strong> · {{ d.refNo }}<small>{{ d.fileName }} · added {{ formatDate(d.date) }}. The file itself isn't stored.</small></span>
       </li>
     </ul>
   </section>
   <section v-if="def.checklist.length">
-    <h2>Document checklist</h2>
+    <h2><ListChecks />Document checklist</h2>
     <div class="scroll">
       <table class="list checks">
         <thead v-if="def.parties.length > 1"><tr><th>Document</th><th v-for="p in def.parties" :key="p">{{ p }}</th></tr></thead>
@@ -59,7 +61,7 @@ const removeContainer = (i: number) => changeContainer(i, (containers, at) => co
     </div>
   </section>
   <section v-if="def.containerPlace">
-    <h2>Containers</h2>
+    <h2><ContainerIcon />Containers</h2>
     <div v-if="job.containers.length" class="scroll">
       <table class="costing">
         <thead><tr><th>Container no</th><th>Delivery</th><th>C/advise</th><th>{{ def.containerPlace }}</th><th></th></tr></thead>
@@ -68,11 +70,11 @@ const removeContainer = (i: number) => changeContainer(i, (containers, at) => co
             <td v-for="key in (['no', 'delivery', 'advise', 'place'] as const)" :key="key">
               <input v-saved-value="c[key]" :aria-label="`Container ${i + 1} ${key}`" @change="setContainer(i, key, $event)" />
             </td>
-            <td><button type="button" class="btn" :aria-label="`Remove container ${c.no || i + 1}`" @click="removeContainer(i)">Remove</button></td>
+            <td><button type="button" class="icon-btn danger" title="Remove" :aria-label="`Remove container ${c.no || i + 1}`" @click="removeContainer(i)"><Trash2 /></button></td>
           </tr>
         </tbody>
       </table>
     </div>
-    <button type="button" class="btn add" @click="addContainer">Add container</button>
+    <button type="button" class="btn add" @click="addContainer"><Plus />Add container</button>
   </section>
 </template>

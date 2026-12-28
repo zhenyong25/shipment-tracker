@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import { LoaderCircle, LogOut, RefreshCw, UserX, WifiOff } from '@lucide/vue'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import LoginView from '../views/LoginView.vue'
 import MoveJobs from './MoveJobs.vue'
 import { useJobStore } from '../stores/jobs'
 import { useSessionStore } from '../stores/session'
 
 /** Shows the app only to signed-in staff, and keeps their jobs up to date. */
+const route = useRoute()
 const session = useSessionStore()
 const store = useJobStore()
 const access = ref<'checking' | 'staff' | 'none'>('checking')
@@ -52,23 +55,24 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <p v-if="!session.ready" class="muted" role="status">Loading…</p>
+  <p v-if="!session.ready" class="muted" role="status"><LoaderCircle class="spin" /> Loading…</p>
   <LoginView v-else-if="!session.userId" />
   <div v-else-if="access === 'none'" class="empty">
+    <span class="tile"><UserX /></span>
     <h1>No access yet</h1>
     <p>{{ session.email }} has a login, but isn't on the staff list. Ask the person who manages this app to add you.</p>
-    <div class="row"><button type="button" class="btn primary" @click="start">Try again</button><button type="button" class="btn" @click="session.signOut()">Sign out</button></div>
+    <div class="row"><button type="button" class="btn primary" @click="start"><RefreshCw />Try again</button><button type="button" class="btn" @click="session.signOut()"><LogOut />Sign out</button></div>
   </div>
   <div v-else-if="!store.loaded" class="empty">
     <template v-if="error || store.offline">
       <p class="error" role="alert">{{ error || store.offline }}</p>
-      <div class="row"><button type="button" class="btn primary" @click="start">Try again</button><button type="button" class="btn" @click="session.signOut()">Sign out</button></div>
+      <div class="row"><button type="button" class="btn primary" @click="start"><RefreshCw />Try again</button><button type="button" class="btn" @click="session.signOut()"><LogOut />Sign out</button></div>
     </template>
-    <p v-else class="muted" role="status">Loading jobs…</p>
+    <p v-else class="muted" role="status"><LoaderCircle class="spin" /> Loading jobs…</p>
   </div>
   <template v-else>
-    <p v-if="store.offline" class="notice warn" role="status">What you see may be out of date. {{ store.offline }}</p>
-    <MoveJobs />
+    <p v-if="store.offline" class="notice warn offline" role="status"><WifiOff /> What you see may be out of date. {{ store.offline }}</p>
+    <MoveJobs v-if="!route.meta.immersive" />
     <slot />
   </template>
 </template>

@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { Share2, Trash2 } from '@lucide/vue'
 import { computed, ref } from 'vue'
+import { ask } from '../lib/confirm'
 import { customer } from '../lib/job'
 import { loadJobs, saveJobs } from '../lib/storage'
 import { useJobStore } from '../stores/jobs'
@@ -33,8 +35,9 @@ async function move() {
   }
   busy.value = false
 }
-function discard() {
-  if (confirm(`Delete the ${count.value} ticked here from this browser? They won't be moved, and this can't be undone.`)) forget([...picked.value])
+async function discard() {
+  const ids = [...picked.value]
+  if (await ask(`Delete ${count.value} from this browser?`, "The ticked jobs won't be moved. This can't be undone.", 'Delete')) forget(ids)
 }
 </script>
 
@@ -48,8 +51,8 @@ function discard() {
     </ul>
     <p v-for="e in errors" :key="e" class="error" role="alert">{{ e }}</p>
     <div class="row">
-      <button type="button" class="btn primary" :disabled="busy || !picked.length" @click="move">{{ busy ? 'Moving…' : `Move ${count}` }}</button>
-      <button type="button" class="btn danger" :disabled="busy || !picked.length" @click="discard">Delete from this browser</button>
+      <button type="button" class="btn primary" :disabled="busy || !picked.length" @click="move"><Share2 />{{ busy ? 'Moving…' : `Move ${count}` }}</button>
+      <button type="button" class="btn danger" :disabled="busy || !picked.length" @click="discard"><Trash2 />Delete from this browser</button>
     </div>
   </section>
 </template>

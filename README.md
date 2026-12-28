@@ -1,4 +1,4 @@
-# Shipment Tracker
+# RAF shipment tracker
 
 Tracks freight forwarding jobs from quotation to billing. Built with Vue 3, Pinia, Vue Router, TypeScript and Vite.
 
@@ -6,6 +6,7 @@ Tracks freight forwarding jobs from quotation to billing. Built with Vue 3, Pini
 - Add all the documents of a shipment at once; each one is matched to its job and compared with it
 - Upload a shipping line or haulier invoice (PDF) to fill in the costing sheet
 - Enter scanned invoices by hand, against the same charge codes
+- See imports and exports on a 3D globe, with the progress of each one beside it
 - Follow the export and import steps, the document checklist and the profit of each job
 
 PDFs are read in the browser and aren't sent anywhere. Supported so far: Sinokor bookings and invoices,
@@ -32,6 +33,8 @@ Needs Node.js 22 or later.
 - `src/lib/charges.ts`: the charge codes of each costing sheet
 - `src/lib/documents.ts`: reads bookings and invoices, and matches charges to codes. Add other carriers here.
 - `src/lib/shippingDocs.ts`: reads BLs, arrival notices, trade documents and Form E, and matches them to jobs
+- `src/lib/ports.ts`: the ports and airports the globe knows. Add missing ones here.
+- `src/lib/voyage.ts`, `src/lib/seaRoute.ts`, `src/lib/globe.ts`: the estimated position, the sea route and the 3D drawing
 - `src/stores/jobs.ts`: the Pinia store. All changes go through it.
 - `src/lib/storage.ts`: jobs kept in the browser
 - `src/lib/database.ts`: jobs kept in the shared database
@@ -76,3 +79,17 @@ In the Cloudflare dashboard, create a Workers project from this GitHub repositor
 - Production branch: `main`
 
 After that, merging to `main` publishes the app.
+
+## Logo
+
+The logo is `src/assets/brand/logo.png`. It shows in the header and on the sign-in page. To change it, replace that file (`logo.svg` and `logo.webp` work too, but keep only one). The browser tab uses `public/favicon.png`.
+
+## Credits
+
+- Shipping lanes: [searoute-js](https://www.npmjs.com/package/searoute-js) (MIT), from the marine network of Oak Ridge National Laboratory and Eurostat
+- Earth pictures (day, night lights, terrain): NASA Visible Earth, public domain, taken from [three-globe](https://www.npmjs.com/package/three-globe) (MIT)
+- Icons: [Lucide](https://lucide.dev) (ISC)
+- Coastlines: [world-atlas](https://github.com/topojson/world-atlas) (ISC), from Natural Earth
+- 3D: [three.js](https://threejs.org) (MIT). Font: [Figtree](https://github.com/erikdkennedy/figtree) (OFL)
+
+Positions on the globe are estimates from each job's ETD and ETA. They aren't live tracking and aren't for navigation.

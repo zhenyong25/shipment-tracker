@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { CloudUpload, Plus } from '@lucide/vue'
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { TYPE_ICONS } from '../lib/icons'
 import { JOB_TYPE_IDS, JOB_TYPES, type JobType } from '../lib/jobTypes'
 import { useJobStore } from '../stores/jobs'
 
@@ -31,12 +33,15 @@ async function save() {
 
 <template>
   <h1>New job</h1>
-  <p class="muted">Have the booking confirmation? <RouterLink to="/upload">Upload it</RouterLink> to fill in the job sheet.</p>
-  <form class="form" @submit.prevent="save">
-    <label>Job type <select v-model="type"><option v-for="t in JOB_TYPE_IDS" :key="t" :value="t">{{ JOB_TYPES[t].label }}</option></select></label>
+  <p class="notice"><CloudUpload /> Have the booking confirmation? <RouterLink to="/upload">Upload it</RouterLink> to fill in the job sheet.</p>
+  <form class="form panel" @submit.prevent="save">
+    <fieldset class="types wide">
+      <legend>Job type</legend>
+      <label v-for="t in JOB_TYPE_IDS" :key="t"><input v-model="type" type="radio" name="type" :value="t" /><component :is="TYPE_ICONS[t]" /><span>{{ JOB_TYPES[t].label }}</span></label>
+    </fieldset>
     <label>Job number <input v-model="jobNo" required maxlength="40" /></label>
     <label>Bill to (optional) <input v-model="billTo" maxlength="120" /></label>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <div class="row"><button class="btn primary" :disabled="saving">{{ saving ? 'Saving…' : 'Create job' }}</button></div>
+    <div class="row"><button class="btn primary" :disabled="saving"><Plus />{{ saving ? 'Saving…' : 'Create job' }}</button></div>
   </form>
 </template>

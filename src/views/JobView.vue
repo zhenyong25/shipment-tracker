@@ -1,12 +1,16 @@
 <script setup lang="ts">
+import { ArrowRight, Calculator, Check, CircleCheckBig, ClipboardList, FolderOpen, RotateCcw, Trash2, TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NotFoundView from './NotFoundView.vue'
 import CostingSheet from '../components/CostingSheet.vue'
 import FieldGroups from '../components/FieldGroups.vue'
 import JobDocuments from '../components/JobDocuments.vue'
-import { customer, dueLabel, formatDate, progressLabel, toDateString, type Job } from '../lib/job'
+import { customer, dueLabel, formatDate, nextStep, progressLabel, toDateString, type Job } from '../lib/job'
 import { isImport, JOB_TYPES } from '../lib/jobTypes'
+import { ask } from '../lib/confirm'
+import { stepIcon, TYPE_ICONS } from '../lib/icons'
+import { hasVoyage } from '../lib/voyage'
 import { useJobStore } from '../stores/jobs'
 
 const props = defineProps<{ id: string }>()
@@ -37,7 +41,7 @@ function toggleStep(id: string) {
 }
 const setCompleted = (completed: boolean) => save((j) => (j.completed = completed))
 async function remove() {
-  if (!confirm(`Delete job ${job.value!.jobNo} and its costing? This can't be undone.`)) return
+  if (!(await ask(`Delete job ${job.value!.jobNo}?`, "Its job sheet, documents list and costing go too. This can't be undone.", 'Delete job'))) return
   try {
     await store.remove(props.id)
     router.push('/jobs')
@@ -51,34 +55,37 @@ async function remove() {
   <NotFoundView v-if="!job" />
   <template v-else>
     <div class="head">
-      <div>
+      <div class="job-title">
+        <span class="tile big" :class="hasVoyage(job) && (isImport(job.type) ? 'import' : 'export')"><component :is="TYPE_ICONS[job.type]" /></span>
+        <div>
         <h1>{{ job.jobNo }}</h1>
-        <p class="muted">{{ def.label }} · {{ customer(job) || 'Customer not set' }} · {{ job.fields.pol || '?' }} → {{ job.fields.pod || '?' }} · {{ isImport(job.type) ? `ETA ${formatDate(job.fields.etaPod)}` : `ETD ${formatDate(job.fields.etdPol)}` }}</p>
+        <p class="muted">{{ def.label }} · {{ customer(job) || 'Customer not set' }} · {{ job.fields.pol || '?' }} <ArrowRight class="arrow" aria-label="to" /> {{ job.fields.pod || '?' }} · {{ isImport(job.type) ? `ETA ${formatDate(job.fields.etaPod)}` : `ETD ${formatDate(job.fields.etdPol)}` }}</p>
         <span class="badges">
           <span class="badge" :class="{ done: job.completed }">{{ job.completed || !def.steps.length ? progressLabel(job) : `Next: ${progressLabel(job)}` }}</span>
-          <span v-if="dueLabel(job)" class="badge late">{{ dueLabel(job) }}</span>
+          <span v-if="dueLabel(job)" class="badge late"><TriangleAlert />{{ dueLabel(job) }}</span>
         </span>
+        </div>
       </div>
       <div class="row">
-        <button type="button" class="btn" @click="setCompleted(!job.completed)">{{ job.completed ? 'Reopen job' : 'Mark completed' }}</button>
-        <button type="button" class="btn danger" @click="remove">Delete</button>
+        <button type="button" class="btn" @click="setCompleted(!job.completed)"><component :is="job.completed ? RotateCcw : CircleCheckBig" />{{ job.completed ? 'Reopen job' : 'Mark completed' }}</button>
+        <button type="button" class="btn danger" @click="remove"><Trash2 />Delete</button>
       </div>
     </div>
 
     <ol v-if="def.steps.length" class="steps" :style="{ '--count': def.steps.length }">
-      <li v-for="s in def.steps" :key="s.id">
+      <li v-for="s in def.steps" :key="s.id" :class="{ next: s.id === nextStep(job)?.id }">
         <button type="button" :aria-pressed="!!job.steps[s.id]" @click="toggleStep(s.id)">
-          <span class="dot">{{ job.steps[s.id] ? '✓' : s.no }}</span>
-          <strong>{{ s.label }}</strong>
+          <span class="dot"><Check v-if="job.steps[s.id]" /><component :is="stepIcon(s.id)" v-else /></span>
+          <strong>{{ s.no }}. {{ s.label }}</strong>
           <small>{{ job.steps[s.id] ? formatDate(job.steps[s.id]) : 'Not done' }}</small>
         </button>
       </li>
     </ol>
 
     <nav class="tabs" aria-label="Job sections">
-      <RouterLink :to="{ query: {} }" :aria-current="tab === 'sheet' ? 'page' : undefined">Job sheet</RouterLink>
-      <RouterLink v-if="hasDocuments" :to="{ query: { tab: 'documents' } }" :aria-current="tab === 'documents' ? 'page' : undefined">{{ def.containerPlace ? 'Documents and containers' : 'Documents' }}</RouterLink>
-      <RouterLink :to="{ query: { tab: 'costing' } }" :aria-current="tab === 'costing' ? 'page' : undefined">Costing</RouterLink>
+      <RouterLink :to="{ query: {} }" :aria-current="tab === 'sheet' ? 'page' : undefined"><ClipboardList />Job sheet</RouterLink>
+      <RouterLink v-if="hasDocuments" :to="{ query: { tab: 'documents' } }" :aria-current="tab === 'documents' ? 'page' : undefined"><FolderOpen />{{ def.containerPlace ? 'Documents and containers' : 'Documents' }}</RouterLink>
+      <RouterLink :to="{ query: { tab: 'costing' } }" :aria-current="tab === 'costing' ? 'page' : undefined"><Calculator />Costing</RouterLink>
     </nav>
 
     <CostingSheet v-if="tab === 'costing'" :job="job" :save="save" />

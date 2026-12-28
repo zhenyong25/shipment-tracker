@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { isShared } from './config'
+import { BRAND } from './lib/brand'
 import DashboardView from './views/DashboardView.vue'
 import JobListView from './views/JobListView.vue'
 import JobView from './views/JobView.vue'
@@ -11,7 +12,7 @@ import NotFoundView from './views/NotFoundView.vue'
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', component: DashboardView, meta: { title: 'Dashboard' } },
+    { path: '/', component: DashboardView, meta: { title: 'Globe', immersive: true } },
     { path: '/jobs', component: JobListView, meta: { title: 'Jobs' } },
     { path: '/jobs/new', component: NewJobView, meta: { title: 'New job' } },
     { path: '/jobs/:id', component: JobView, props: true, meta: { title: 'Job' } },
@@ -23,5 +24,5 @@ export const router = createRouter({
 })
 
 router.afterEach((to) => {
-  document.title = `${to.meta.title} · Shipment Tracker`
+  document.title = `${to.meta.title} · ${BRAND}`
 })
