@@ -11,13 +11,14 @@ import JobDocuments from '../components/JobDocuments.vue'
 import { customer, documentDate, dueLabel, formatDate, nextStep, progressLabel, toDateString, type Job } from '../lib/job'
 import { isImport, JOB_TYPES } from '../lib/jobTypes'
 import ShareDialog from '../components/ShareDialog.vue'
+import PlaceName from '../components/PlaceName.vue'
 import FreeBadge from '../components/FreeBadge.vue'
 import { urgentContainers } from '../lib/freeTime'
 import { OUTGOING, outgoingFor } from '../lib/outgoing'
 import { isShared } from '../config'
 import { ask } from '../lib/confirm'
 import { stepIcon, TYPE_ICONS } from '../lib/icons'
-import { hasVoyage } from '../lib/voyage'
+import { hasVoyage, isAir } from '../lib/voyage'
 import { useJobStore } from '../stores/jobs'
 
 const props = defineProps<{ id: string }>()
@@ -67,7 +68,7 @@ async function remove() {
         <span class="tile big" :class="hasVoyage(job) && (isImport(job.type) ? 'import' : 'export')"><component :is="TYPE_ICONS[job.type]" /></span>
         <div>
         <h1>{{ job.jobNo }}</h1>
-        <p class="muted">{{ def.label }} · {{ customer(job) || 'Customer not set' }} · {{ job.fields.pol || '?' }} <ArrowRight class="arrow" aria-label="to" /> {{ job.fields.pod || '?' }} · {{ isImport(job.type) ? `ETA ${formatDate(job.fields.etaPod)}` : `ETD ${formatDate(job.fields.etdPol)}` }}</p>
+        <p class="muted">{{ def.label }} · {{ customer(job) || 'Customer not set' }} · <PlaceName :place="job.fields.pol" :air="isAir(job)" :name="job.fields.pol || '?'" /> <ArrowRight class="arrow" aria-label="to" /> <PlaceName :place="job.fields.pod" :air="isAir(job)" :name="job.fields.pod || '?'" /> · {{ isImport(job.type) ? `ETA ${formatDate(job.fields.etaPod)}` : `ETD ${formatDate(job.fields.etdPol)}` }}</p>
         <p v-if="job.updatedBy" class="muted byline"><template v-if="job.createdBy">Created by {{ job.createdBy }} · </template>Last changed by {{ job.updatedBy }}, {{ formatDate(toDateString(new Date(job.updatedAt))) }}</p>
         <span class="badges">
           <span class="badge" :class="{ done: job.completed }">{{ job.completed || !def.steps.length ? progressLabel(job) : `Next: ${progressLabel(job)}` }}</span>

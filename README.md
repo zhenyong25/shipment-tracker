@@ -109,6 +109,7 @@ The logo is `src/assets/brand/logo.png`. It shows in the header and on the sign-
 
 - Shipping lanes: [searoute-js](https://www.npmjs.com/package/searoute-js) (MIT), from the marine network of Oak Ridge National Laboratory and Eurostat
 - Earth pictures (day, night lights, terrain): NASA Visible Earth, public domain, taken from [three-globe](https://www.npmjs.com/package/three-globe) (MIT)
+- Flags: [country-flag-icons](https://www.npmjs.com/package/country-flag-icons) (MIT)
 - Icons: [Lucide](https://lucide.dev) (ISC)
 - Coastlines: [world-atlas](https://github.com/topojson/world-atlas) (ISC), from Natural Earth
 - 3D: [three.js](https://threejs.org) (MIT). Font: [Figtree](https://github.com/erikdkennedy/figtree) (OFL)

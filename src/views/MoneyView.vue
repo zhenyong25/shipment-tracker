@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PlaceName from '../components/PlaceName.vue'
 import {
   ArrowDown, ArrowDownToLine, ArrowRight, ArrowUp, ArrowUpFromLine, BadgeCheck, ChartNoAxesColumn, CircleDollarSign, Coins, Layers, Percent, ReceiptText, TrendingDown, TrendingUp, TriangleAlert, Truck, Undo2, Wallet,
 } from '@lucide/vue'
@@ -198,7 +199,7 @@ const empty = computed(() => rows.value.filter((r) => r.state === 'empty').lengt
         <thead><tr><th>{{ GROUPS.find((g) => g.id === by)!.label }}</th><th aria-hidden="true"></th><th class="num">Profit</th><th class="num">Margin</th></tr></thead>
         <tbody>
           <tr v-for="g in shownGroups" :key="g.name" :title="`${g.name}: revenue RM ${money(g.selling)}, cost RM ${money(g.cost)}`">
-            <th scope="row">{{ g.name }}<small>{{ g.jobs }} {{ g.jobs === 1 ? 'job' : 'jobs' }} · RM {{ money(g.selling) }} revenue</small></th>
+            <th scope="row"><template v-if="by === 'lane' && g.name.includes(' → ')"><template v-for="(place, i) in g.name.split(' → ')" :key="i">{{ i ? ' → ' : '' }}<PlaceName :place="place" :name="place" /></template></template><template v-else>{{ g.name }}</template><small>{{ g.jobs }} {{ g.jobs === 1 ? 'job' : 'jobs' }} · RM {{ money(g.selling) }} revenue</small></th>
             <td class="bar-track" aria-hidden="true"><span><i class="zero" :style="{ left: `${scale.zero}%` }"></i><i class="bar" :class="{ minus: g.profit < 0 }" :style="scale.bar(g.profit)"></i></span></td>
             <td class="num" :class="{ loss: g.profit < 0 }">RM {{ money(g.profit) }}</td>
             <td class="num">{{ percent(g.margin) }}</td>

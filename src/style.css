@@ -590,6 +590,11 @@ main.wrap:has(.desk) { max-width: 1760px; }
 .trace ul .mark-delete .lucide { color: var(--late); } .trace ul .mark-done .lucide { color: var(--done); } .trace ul :is(.mark-upload, .mark-share, .mark-add) .lucide { color: var(--accent); }
 .trace .link { margin-top: 9px; color: var(--accent); }
 
+/* The flag before the name of a port. The thin line keeps white flags visible on white. */
+.with-flag { white-space: nowrap; }
+@media (max-width: 960px) { .jobs th, .jobs td { padding-inline: 9px; } }
+.flag { display: inline-block; width: 1.35em; height: .9em; margin-right: .4em; vertical-align: -.08em; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 1px rgb(128 140 148 / .45); }
+
 /* The tracking link */
 .share { width: min(560px, calc(100vw - 24px)); }
 .share-link { display: flex; gap: 8px; margin: 12px 0 8px; }
@@ -603,7 +608,7 @@ main.wrap:has(.desk) { max-width: 1760px; }
 .follow-line i { display: block; height: 100%; border-radius: 3px; background: #6fd0e0; }
 .follow-line .lucide { position: absolute; top: 50%; translate: -50% -50%; width: 38px; height: 38px; padding: 8px; border-radius: 50%; color: #06222b; background: #6fd0e0; box-shadow: 0 0 0 7px rgb(111 208 224 / .22); }
 .follow-ends { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; }
-.follow-ends div { display: grid; overflow-wrap: anywhere; } .follow-ends div:last-child { text-align: right; } .follow-ends strong { font-size: 1.1875rem; } .follow-ends span { color: #a9c3cd; }
+.follow-ends div { display: grid; overflow-wrap: anywhere; } .follow-ends div:last-child { text-align: right; } .follow-ends strong { font-size: 1.1875rem; } .follow-ends div > span { color: #a9c3cd; }
 .follow-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
 .follow-steps { list-style: none; margin: 12px 0 0; padding: 0; }
 .follow-steps li { position: relative; display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 12px; padding: 9px 0; color: var(--muted); } .follow-steps li strong { font-weight: 500; }
@@ -706,7 +711,8 @@ a.avatar:hover, a.avatar.router-link-exact-active { border-color: var(--accent);
   .scene-routes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .scene-routes button:nth-child(n + 5) { display: none; }
 }
-@media (max-width: 1340px) { .scene-routes strong { font-size: .875rem; } }
+@media (max-width: 1480px) { .scene-routes strong { font-size: .875rem; } .scene-routes .flag { margin-right: .3em; } }
+@media (max-width: 1400px) { .scene-routes strong { font-size: .8125rem; letter-spacing: -.01em; } .scene-routes button { padding-inline: 11px; } }
 @media (max-height: 800px) { .scene-routes button:nth-child(n + 4) { display: none; } }
 @media (max-height: 800px) and (max-width: 1140px) { .scene-routes button:nth-child(n + 3) { display: none; } }
 @media (max-width: 960px) {
