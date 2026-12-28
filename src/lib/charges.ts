@@ -28,6 +28,7 @@ export const CHARGES: Record<JobType, ChargeRow[]> = {
     { id: '1-SE-00002', code: 'SE-00002', label: 'Agency Recovery Charges', section: 'Shipping charges', tax: 'ZRE' },
     { id: '1-SE-00054', code: 'SE-00054', label: 'Overweight Surcharges', section: 'Shipping charges', tax: 'SR' },
     { id: '1-SE-00056', code: 'SE-00056', label: 'Rate Recovery', section: 'Shipping charges', tax: 'Z/S' },
+    { id: '1-SE-00020', code: 'SE-00020', label: 'AFR Surcharge', section: 'Shipping charges', tax: 'SL', note: 'Not on the printed sheet. Uses the code of Other Charges.' },
     { id: '2-SE-00024', code: 'SE-00024', label: 'Forwarding Charges', section: 'Forwarding & clearance charges', tax: 'SR' },
     { id: '2-SE-00013', code: 'SE-00013', label: 'Customs Documentation Charges', section: 'Forwarding & clearance charges', tax: 'SR' },
     { id: '2-SE-00014', code: 'SE-00014', label: 'Customs Examination Charges', section: 'Forwarding & clearance charges', tax: 'SR' },
@@ -74,6 +75,7 @@ export const CHARGES: Record<JobType, ChargeRow[]> = {
     { id: '1-SE-00006', code: 'SE-00006', label: 'Container Seal', section: 'Shipping charges' },
     { id: '1-SE-00054', code: 'SE-00054', label: 'Overweight Surcharges', section: 'Shipping charges' },
     { id: '1-SE-00056', code: 'SE-00056', label: 'Rate Recovery', section: 'Shipping charges' },
+    { id: '1-SE-00020', code: 'SE-00020', label: 'AFR Surcharge', section: 'Shipping charges', note: 'Not on the printed sheet. Uses the code of Other Charges.' },
     { id: '2-SE-00024', code: 'SE-00024', label: 'Forwarding Charges', section: 'Forwarding & clearance charges' },
     { id: '2-SE-00013', code: 'SE-00013', label: 'Customs Documentation Charges', section: 'Forwarding & clearance charges' },
     { id: '2-SE-00014', code: 'SE-00014', label: 'Customs Examination Charges', section: 'Forwarding & clearance charges' },
@@ -286,3 +288,8 @@ export const CHARGES: Record<JobType, ChargeRow[]> = {
     { id: '4-WH-00048', code: 'WH-00048', label: 'Endorsement on GBP2', section: 'Haulage' },
   ],
 }
+
+/** Japan's advance cargo filing (AFR), billed by the shipping line. */
+export const AFR = /\bAFR\b|\bAFS\b/i
+/** Where an invoice line belongs. RAF counts the AFR surcharge as a shipping charge, also on jobs saved while it still went to Other Charges. */
+export const chargeOf = (line: { name: string; chargeId: string }) => (line.chargeId === '2-SE-00020' && AFR.test(line.name) ? '1-SE-00020' : line.chargeId)

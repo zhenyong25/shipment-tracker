@@ -1,4 +1,4 @@
-import { CHARGES } from './charges'
+import { CHARGES, chargeOf } from './charges'
 import type { StoredFile } from './files'
 import type { Share } from './tracking'
 import type { ShippingDocType } from './shippingDocs'
@@ -135,7 +135,7 @@ export function matches(j: Job, query: string): boolean {
 export const invoiceTotal = (inv: SupplierInvoice) => sum(inv.lines.map((l) => l.myr))
 export const ourInvoices = (j: Job) => j.invoices.filter((i) => !i.paidByCustomer)
 export const invoiceLinesFor = (j: Job, chargeId: string) =>
-  ourInvoices(j).flatMap((inv) => inv.lines.filter((l) => l.chargeId === chargeId).map((line) => ({ ...line, invoiceNo: inv.invoiceNo })))
+  ourInvoices(j).flatMap((inv) => inv.lines.filter((l) => chargeOf(l) === chargeId).map((line) => ({ ...line, invoiceNo: inv.invoiceNo })))
 
 export interface Totals {
   /** The MYR and USD columns, each on its own. `cost` includes `estimated`. */
@@ -147,7 +147,9 @@ export interface Totals {
 }
 
 const hasRealCost = (j: Job, chargeId: string) =>
-  j.charges[chargeId]?.cost !== undefined || j.charges[chargeId]?.costUsd !== undefined || invoiceLinesFor(j, chargeId).length > 0
+  j.charges[chargeId]?.cost !== undefined || j.charges[chargeId]?.costUsd !== undefined || invoiceLinesFor(j, chargeId).length > 0 ||
+  // A plan made under Other Charges is still settled by the AFR line that was saved there.
+  ourInvoices(j).some((i) => i.lines.some((l) => l.chargeId === chargeId))
 
 export function totals(j: Job): Totals {
   const rows = CHARGES[j.type].map((c) => ({ id: c.id, ...(j.charges[c.id] ?? {}) as ChargeEntry }))
