@@ -1,0 +1,104 @@
+import { CHARGES } from './charges'
+import { JOB_TYPES, type JobType } from './jobTypes'
+
+export interface Container { no: string; delivery: string; advise: string; place: string }
+export interface ChargeEntry { cost?: number; amount?: number; costUsd?: number; amountUsd?: number }
+
+export interface InvoiceLine {
+  name: string
+  currency: string
+  rate: number
+  /** Amount in the original currency, when that is not MYR. */
+  foreign: number | null
+  /** MYR including SST. */
+  myr: number
+  chargeId: string
+}
+export interface CarrierInvoice { invoiceNo: string; date: string; fileName: string; lines: InvoiceLine[] }
+
+export interface Job {
+  id: string
+  jobNo: string
+  type: JobType
+  createdAt: string
+  updatedAt: string
+  completed: boolean
+  fields: Record<string, string>
+  containers: Container[]
+  /** Step or document id, and the date it was ticked. */
+  steps: Record<string, string>
+  docs: Record<string, string>
+  charges: Record<string, ChargeEntry>
+  fxRate?: number
+  invoices: CarrierInvoice[]
+  bookingFile?: string
+}
+
+export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
+export const sum = (ns: number[]) => round2(ns.reduce((a, b) => a + b, 0))
+
+export function toDateString(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+export function newJob(type: JobType, jobNo: string, now = new Date()): Job {
+  return {
+    id: crypto.randomUUID(), jobNo, type, createdAt: now.toISOString(), updatedAt: now.toISOString(), completed: false,
+    fields: {}, containers: [], steps: {}, docs: {}, charges: {}, invoices: [],
+  }
+}
+
+export const customer = (j: Job) => j.fields.billTo || j.fields.shipper || ''
+export const docKey = (doc: string, party: string) => (party ? `${party}: ${doc}` : doc)
+
+/** The first step not ticked. A missing quotation doesn't hold up a job that is already booked. */
+export const nextStep = (j: Job) =>
+  JOB_TYPES[j.type].steps.find((s) => !j.steps[s.id] && !(s.id === 'quotation' && j.steps.booking))
+
+export function progressLabel(j: Job): string {
+  if (j.completed) return 'Completed'
+  const { steps, checklist, parties } = JOB_TYPES[j.type]
+  if (steps.length) return nextStep(j)?.label ?? 'All steps done'
+  if (!checklist.length) return 'Open'
+  return `${Object.keys(j.docs).length} of ${checklist.length * parties.length} documents`
+}
+
+export const SI_WARNING_DAYS = 3
+/** An export job whose cut-off (or ETD, if no cut-off is set) is near or past, with no SI prepared. */
+export function siIsUrgent(j: Job, now = new Date()): boolean {
+  const deadline = j.fields.siCutoff || j.fields.etdPol
+  if (!deadline || j.completed || j.steps.si || !JOB_TYPES[j.type].steps.length) return false
+  const limit = new Date(now)
+  limit.setDate(limit.getDate() + SI_WARNING_DAYS)
+  return deadline.slice(0, 10) <= toDateString(limit)
+}
+
+export function matches(j: Job, query: string): boolean {
+  const q = query.trim().toLowerCase()
+  return [j.jobNo, ...Object.values(j.fields), ...j.containers.map((c) => c.no), ...j.invoices.map((i) => i.invoiceNo)].some((v) =>
+    v.toLowerCase().includes(q),
+  )
+}
+
+export const invoiceTotal = (inv: CarrierInvoice) => sum(inv.lines.map((l) => l.myr))
+export const invoiceLinesFor = (j: Job, chargeId: string) =>
+  j.invoices.flatMap((inv) => inv.lines.filter((l) => l.chargeId === chargeId).map((line) => ({ ...line, invoiceNo: inv.invoiceNo })))
+
+export interface Totals { cost: number; amount: number; costUsd: number; amountUsd: number; profit: number | null }
+
+/** Profit is in MYR, or null while there are USD entries but no exchange rate. */
+export function totals(j: Job): Totals {
+  const entries = CHARGES[j.type].map((c) => j.charges[c.id] ?? {})
+  const cost = sum([...entries.map((e) => e.cost ?? 0), ...j.invoices.map(invoiceTotal)])
+  const amount = sum(entries.map((e) => e.amount ?? 0))
+  const costUsd = sum(entries.map((e) => e.costUsd ?? 0))
+  const amountUsd = sum(entries.map((e) => e.amountUsd ?? 0))
+  const hasUsd = costUsd !== 0 || amountUsd !== 0
+  const profit = hasUsd && !j.fxRate ? null : round2(amount - cost + (amountUsd - costUsd) * (j.fxRate ?? 0))
+  return { cost, amount, costUsd, amountUsd, profit }
+}
+
+export const money = (n: number) => n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export const formatDate = (date?: string) =>
+  date ? new Date(`${date.slice(0, 10)}T00:00`).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not set'
