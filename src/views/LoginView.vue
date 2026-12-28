@@ -3,6 +3,7 @@ import { ArrowRight, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, Pause, Plane,
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import BrandMark from '../components/BrandMark.vue'
 import type { Inset } from '../lib/globe'
+import { VERSION } from '../config'
 import { FEATURED, TOUR } from '../lib/tour'
 import { useSessionStore } from '../stores/session'
 
@@ -97,7 +98,7 @@ onBeforeUnmount(() => observer.disconnect())
         </div>
         <p v-if="error" class="error" role="alert"><TriangleAlert />{{ error }}</p>
         <button class="btn primary" :disabled="busy"><LoaderCircle v-if="busy" class="spin" />{{ busy ? 'Signing in…' : 'Sign in' }}<ArrowRight v-if="!busy" class="go" /></button>
-        <p class="muted help">No account, or forgot your password? Ask the person who manages this app.</p>
+        <p class="muted help">No account, or forgot your password? Ask the person who manages this app.<small v-if="VERSION">Version {{ VERSION }}</small></p>
       </form>
     </section>
   </div>
