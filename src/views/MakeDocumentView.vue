@@ -6,6 +6,7 @@ import NotFoundView from './NotFoundView.vue'
 import LetterheadForm from '../components/LetterheadForm.vue'
 import PdfView from '../components/PdfView.vue'
 import { company, saveCompany } from '../lib/company'
+import { isLocked } from '../lib/einvoice'
 import { findCharge, RATES, sstByRate, sstTotal, usualRate } from '../lib/sst'
 import { files, saveToDevice, sha256, type StoredFile } from '../lib/files'
 import { money, sum, toDateString, type Job } from '../lib/job'
@@ -39,6 +40,7 @@ const canShare = computed(() => !!pdf.value && !!navigator.canShare?.({ files: [
 const unset = computed(() => (kind === 'invoice' && company.value.sstNo ? form.lines?.find((l) => l.rate === undefined) : undefined))
 const rates = () => Object.fromEntries((form.lines ?? []).filter((l) => l.chargeId && l.rate !== undefined && usualRate(findCharge(l.chargeId)!, company.value.sstRates) !== l.rate).map((l) => [l.chargeId!, l.rate!]))
 const changedRates = computed(() => Object.keys(rates()).length > 0)
+const locked = computed(() => (kind === 'invoice' && job.value && isLocked(job.value) ? `Invoice ${job.value.einvoice!.no} is at LHDN. Cancel the e-invoice on the costing sheet before you save another one.` : ''))
 const setRate = (l: Line, e: Event) => { l.rate = Number((e.target as HTMLSelectElement).value) }
 async function remember() {
   busy.value = 'rates'
@@ -86,6 +88,7 @@ async function keep() {
     if (!form.number.trim()) throw new Error('Enter a number first.')
     if (unset.value) throw new Error(`Choose the SST for ${unset.value.text}.`)
     if (taken.value) throw new Error(`Invoice number ${form.number} is already on job ${taken.value.jobNo}.`)
+    if (locked.value) throw new Error(locked.value)
     clearTimeout(timer)
     await draw() // What is kept has to match the form, also when someone was just typing.
     if (error.value || !pdf.value) return
@@ -100,6 +103,7 @@ async function keep() {
     await store.update(props.id, (j: Job) => {
       addFile(j, entry)
       if (kind === 'invoice') {
+        if (isLocked(j)) throw new Error('Someone just sent the invoice of this job to LHDN.')
         j.fields.invoiceNo = entry.refNo
         j.bill = { no: entry.refNo, date: date || today, amount: total, sst, draft: printed }
       }

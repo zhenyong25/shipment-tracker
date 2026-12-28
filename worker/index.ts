@@ -1,8 +1,11 @@
+import { einvoice, type EinvoiceEnv } from './einvoice'
+import { json, problem, TIMEOUT } from './reply'
+
 /**
- * The small part of the app that runs on Cloudflare instead of in the browser. It asks ShipsGo where a shipment is,
- * because the ShipsGo key must never reach a browser. Everything that isn't under /api/ is a file of the app.
+ * The small part of the app that runs on Cloudflare instead of in the browser. It asks ShipsGo where a shipment is, and sends
+ * e-invoices to LHDN, because the keys for those must never reach a browser. Everything that isn't under /api/ is a file of the app.
  */
-interface Env {
+interface Env extends EinvoiceEnv {
   ASSETS: { fetch(request: Request): Promise<Response> }
   SUPABASE_URL: string
   SUPABASE_KEY: string
@@ -10,10 +13,6 @@ interface Env {
   SHIPSGO_TOKEN?: string
 }
 const API = 'https://api.shipsgo.com/v2'
-const TIMEOUT = 20_000
-
-const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
-const problem = (status: number, error: string) => json({ error }, status)
 
 /** Only staff can read the staff list, so whoever can read a row of it is staff. */
 async function isStaff(request: Request, env: Env): Promise<boolean> {
@@ -75,6 +74,7 @@ export default {
     if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
     try {
       if (!(await isStaff(request, env))) return problem(401, 'Sign in again.')
+      if (/^\/api\/einvoice(\/|$)/.test(pathname)) return await einvoice(request, env)
       if (pathname === '/api/live' && request.method === 'GET') return json({ on: !!env.SHIPSGO_TOKEN })
       const one = pathname.match(/^\/api\/live\/(ocean|air)\/(\d{1,20})$/)
       const known = one ? request.method === 'GET' : pathname === '/api/live' && request.method === 'POST'
@@ -82,7 +82,7 @@ export default {
       if (!env.SHIPSGO_TOKEN) return problem(503, 'Live tracking is not switched on yet.')
       return one ? await look(env, one[1]!, one[2]!) : await start(request, env)
     } catch {
-      return problem(502, 'ShipsGo or the database did not answer. Try again in a moment.')
+      return problem(502, 'The database or ShipsGo did not answer. Try again in a moment.')
     }
   },
 }

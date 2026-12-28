@@ -1,3 +1,4 @@
+import type { EInvoice } from './einvoice'
 import type { CargoLine, PerUnit } from './cargo'
 import type { Bill, Receipt } from './customers'
 import type { Customs } from './customs'
@@ -69,6 +70,8 @@ export interface Job {
   quoteNo?: string
   /** Set when the customer's invoice is made here. */
   bill?: Bill
+  /** What became of it at the tax office. */
+  einvoice?: EInvoice
   receipts?: Receipt[]
   bookingFile?: string
   bookingDate?: string
