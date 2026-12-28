@@ -9,7 +9,7 @@ Tracks freight forwarding jobs from quotation to billing. Built with Vue 3, Pini
 - See imports and exports on a 3D globe, with the progress of each one beside it
 - Follow the export and import steps, the document checklist and the profit of each job
 
-PDFs are read in the browser and aren't sent anywhere. Supported so far: Sinokor bookings and invoices,
+PDFs are read in the browser, and kept in the file storage once they are saved to a job. Supported so far: Sinokor bookings and invoices,
 CMA CGM / CNC waybills, arrival notices and invoices, Superb Logistics haulage invoices, JinkoSolar commercial invoices
 and packing lists, and Chinese Form E. Scans have no text to read.
 

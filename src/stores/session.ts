@@ -7,12 +7,15 @@ import { supabase } from '../lib/supabase'
 export const useSessionStore = defineStore('session', () => {
   const userId = ref('')
   const email = ref('')
+  /** As on the staff list. */
+  const name = ref('')
   /** False until the app knows whether someone is still signed in from last time. */
   const ready = ref(false)
 
   supabase().auth.onAuthStateChange((_event, session) => {
     userId.value = session?.user.id ?? ''
     email.value = session?.user.email ?? ''
+    if (!session) name.value = ''
     ready.value = true
   })
 
@@ -38,8 +41,16 @@ export const useSessionStore = defineStore('session', () => {
   async function staffName(): Promise<string | undefined> {
     const { data, error } = await supabase().from('staff').select('name').eq('user_id', userId.value).maybeSingle()
     if (error) throw explain(error)
+    name.value = data?.name ?? ''
     return data?.name
   }
 
-  return { userId, email, ready, signIn, signOut, changePassword, staffName }
+  /** Everyone who can use the app. */
+  async function staff(): Promise<{ user_id: string; name: string }[]> {
+    const { data, error } = await supabase().from('staff').select('user_id, name').order('name')
+    if (error) throw explain(error)
+    return data
+  }
+
+  return { name, staff, userId, email, ready, signIn, signOut, changePassword, staffName }
 })

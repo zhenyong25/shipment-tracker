@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleUser, CloudUpload, FolderOpen, Globe2, LayoutList, LoaderCircle, Plus, TriangleAlert, X } from '@lucide/vue'
+import { CloudUpload, FolderOpen, Globe2, LayoutList, LoaderCircle, Plus, TriangleAlert, X } from '@lucide/vue'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import BrandMark from './components/BrandMark.vue'
@@ -7,6 +7,7 @@ import FileViewer from './components/FileViewer.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import SharedGate from './components/SharedGate.vue'
 import { isShared } from './config'
+import { initials } from './lib/initials'
 import { useJobStore } from './stores/jobs'
 import { useSessionStore } from './stores/session'
 
@@ -29,10 +30,10 @@ const immersive = computed(() => signedOut.value || (inside.value && !!route.met
           <RouterLink to="/jobs"><LayoutList />Jobs</RouterLink>
           <RouterLink to="/documents"><FolderOpen />Documents</RouterLink>
           <RouterLink to="/jobs/new"><Plus />New job</RouterLink>
-          <RouterLink v-if="isShared" to="/account"><CircleUser />Account</RouterLink>
         </nav>
         <span v-if="store.pending.length" class="saving" role="status"><LoaderCircle class="spin" />Saving…</span>
         <RouterLink to="/upload" class="btn primary"><CloudUpload /><span>Upload<span class="long"> document</span></span></RouterLink>
+        <RouterLink v-if="session" to="/account" class="avatar" title="Account" aria-label="Account">{{ initials(session.name || session.email) }}</RouterLink>
       </template>
     </div>
   </header>
