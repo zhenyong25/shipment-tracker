@@ -21,7 +21,6 @@ const router = useRouter()
 const job = computed(() => store.byId(props.id))
 const def = computed(() => JOB_TYPES[job.value!.type])
 const tab = computed(() => (['documents', 'costing'].includes(String(route.query.tab)) ? String(route.query.tab) : 'sheet'))
-const hasDocuments = computed(() => def.value.checklist.length > 0 || !!def.value.containerPlace)
 
 async function save(change: (job: Job) => void) {
   const jobNo = job.value?.jobNo
@@ -41,7 +40,7 @@ function toggleStep(id: string) {
 }
 const setCompleted = (completed: boolean) => save((j) => (j.completed = completed))
 async function remove() {
-  if (!(await ask(`Delete job ${job.value!.jobNo}?`, "Its job sheet, documents list and costing go too. This can't be undone.", 'Delete job'))) return
+  if (!(await ask(`Delete job ${job.value!.jobNo}?`, "Its job sheet, PDF list and costing go too. This can't be undone.", 'Delete job'))) return
   try {
     await store.remove(props.id)
     router.push('/jobs')
@@ -84,7 +83,7 @@ async function remove() {
 
     <nav class="tabs" aria-label="Job sections">
       <RouterLink :to="{ query: {} }" :aria-current="tab === 'sheet' ? 'page' : undefined"><ClipboardList />Job sheet</RouterLink>
-      <RouterLink v-if="hasDocuments" :to="{ query: { tab: 'documents' } }" :aria-current="tab === 'documents' ? 'page' : undefined"><FolderOpen />{{ def.containerPlace ? 'Documents and containers' : 'Documents' }}</RouterLink>
+      <RouterLink :to="{ query: { tab: 'documents' } }" :aria-current="tab === 'documents' ? 'page' : undefined"><FolderOpen />{{ def.containerPlace ? 'Documents and containers' : 'Documents' }}</RouterLink>
       <RouterLink :to="{ query: { tab: 'costing' } }" :aria-current="tab === 'costing' ? 'page' : undefined"><Calculator />Costing</RouterLink>
     </nav>
 

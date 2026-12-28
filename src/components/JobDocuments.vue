@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { Container as ContainerIcon, FileCheck2, FileText, ListChecks, Plus, Trash2 } from '@lucide/vue'
+import { CloudUpload, Container as ContainerIcon, FileCheck2, FileText, FolderOpen, ListChecks, Plus, Trash2 } from '@lucide/vue'
 import { computed } from 'vue'
+import FileList from './FileList.vue'
 import { docKey, formatDate, toDateString, type Container, type Job } from '../lib/job'
 import { JOB_TYPES } from '../lib/jobTypes'
 import { vSavedValue } from '../lib/savedValue'
 import { SHIPPING_DOCS } from '../lib/shippingDocs'
 
 const props = defineProps<{ job: Job; save: (change: (job: Job) => void) => void }>()
+/** Read from a PDF before the app kept them. */
+const withoutFile = computed(() => (props.job.received ?? []).filter((d) => !props.job.files?.some((f) => f.kind === d.type && f.refNo === d.refNo)))
 const def = computed(() => JOB_TYPES[props.job.type])
 
 function toggle(key: string) {
@@ -34,12 +37,21 @@ const removeContainer = (i: number) => changeContainer(i, (containers, at) => co
 </script>
 
 <template>
-  <section v-if="job.received?.length">
-    <h2><FileCheck2 />Documents received</h2>
+  <section>
+    <div class="head">
+      <h2><FolderOpen />PDF files</h2>
+      <RouterLink :to="`/upload?job=${job.id}`" class="btn"><CloudUpload />Add PDFs</RouterLink>
+    </div>
+    <FileList v-if="job.files?.length" :entries="job.files.map((file) => ({ job, file }))" />
+    <p v-else class="muted">None yet. PDFs you upload for this job are kept here.</p>
+  </section>
+  <section v-if="withoutFile.length">
+    <h2><FileCheck2 />Read, but no PDF kept</h2>
+    <p class="muted">Upload these again to keep the PDFs.</p>
     <ul class="invoices">
-      <li v-for="d in job.received" :key="d.type + d.refNo">
+      <li v-for="d in withoutFile" :key="d.type + d.refNo">
         <span class="tile"><FileText /></span>
-        <span class="fill"><strong>{{ SHIPPING_DOCS[d.type] }}</strong> · {{ d.refNo }}<small>{{ d.fileName }} · added {{ formatDate(d.date) }}. The file itself isn't stored.</small></span>
+        <span class="fill"><strong>{{ SHIPPING_DOCS[d.type] }}</strong> · {{ d.refNo }}<small>{{ d.fileName }} · added {{ formatDate(d.date) }}</small></span>
       </li>
     </ul>
   </section>

@@ -1,102 +1,93 @@
 <script setup lang="ts">
-import { Check, ClipboardList, CloudUpload, Coins, FileText, LoaderCircle, Save, SkipForward } from '@lucide/vue'
-import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { CHARGES } from '../lib/charges'
-import { parseDocument, suggestCharge, type ParsedDoc } from '../lib/documents'
-import { formatDate, money, sum } from '../lib/job'
-import { fieldLabel, INVOICE_KINDS, JOB_TYPES, type JobType } from '../lib/jobTypes'
+import { ArrowRight, Calculator, Check, ClipboardList, CloudUpload, FileText, FolderOpen, LoaderCircle, Minus, Paperclip, Plus, ReceiptText } from '@lucide/vue'
+import { computed, nextTick, ref, shallowReactive } from 'vue'
+import { useRoute } from 'vue-router'
+import CheckDocument from '../components/CheckDocument.vue'
+import PdfView from '../components/PdfView.vue'
+import { parseDocument, type ParsedDoc } from '../lib/documents'
+import { FILE_GROUPS, FILE_KINDS, MAX_MB, pdfProblem, type FileGroup, type FileKind } from '../lib/files'
 import { readPdf } from '../lib/pdf'
-import { matchShippingDoc, sameValue, SHIPPING_DOCS, type ShippingDocType } from '../lib/shippingDocs'
-import { applyBooking, applyInvoice, applyShippingDoc, useJobStore } from '../stores/jobs'
+import type { ShippingDocType } from '../lib/shippingDocs'
+import { useJobStore } from '../stores/jobs'
+
+interface Item {
+  id: number
+  file: File
+  /** Missing when the app can't read this file. */
+  doc?: ParsedDoc
+  kind: FileKind
+  refNo: string
+  problem?: string
+  state: 'todo' | 'saved' | 'skipped'
+  job?: { id: string; jobNo: string }
+}
 
 const store = useJobStore()
-const router = useRouter()
-
-interface QueuedDoc { doc: ParsedDoc; fileName: string }
+const route = useRoute()
+/** Set when the page was opened from a job. */
+const jobId = computed(() => (route.query.job ? String(route.query.job) : undefined))
+const forJob = computed(() => (jobId.value ? store.byId(jobId.value) : undefined))
 
 const busy = ref(false)
-const saving = ref(false)
-const error = ref('')
-const failed = ref<string[]>([])
-const saved = ref<string[]>([])
-/** Documents are checked one at a time, in this order. */
-const queue = ref<QueuedDoc[]>([])
-const current = ref(0)
-const doc = computed(() => queue.value[current.value]?.doc)
-const fileName = computed(() => queue.value[current.value]?.fileName ?? '')
-/** Who pays an invoice that is addressed to someone else. Has to be answered, not assumed. */
-const payer = ref<'' | 'us' | 'customer'>('')
-const target = ref('new')
-const newType = ref<JobType>('sea_export')
-const jobNo = ref('')
-const picks = ref<{ chargeId: string; sure: boolean }[]>([])
 const dragging = ref(false)
+const failed = ref<string[]>([])
+const items = ref<Item[]>([])
+const currentId = ref(-1)
+const desk = ref<HTMLElement>()
+const current = computed(() => items.value.find((i) => i.id === currentId.value))
+const stage = computed(() => (!items.value.length ? 1 : current.value ? 2 : 3))
+const saved = computed(() => items.value.filter((i) => i.state === 'saved'))
+const checked = computed(() => items.value.filter((i) => i.state !== 'todo').length)
+const groups = computed(() => (Object.keys(FILE_GROUPS) as FileGroup[])
+  .map((id) => ({ id, ...FILE_GROUPS[id], items: items.value.filter((i) => FILE_KINDS[i.kind].group === id) })).filter((g) => g.items.length))
+const savedJobs = computed(() => [...new Map(saved.value.map((i) => [i.job!.id, i.job!])).values()].map((job) => {
+  const mine = saved.value.filter((i) => i.job!.id === job.id)
+  return { ...job, items: mine, costs: mine.some((i) => FILE_KINDS[i.kind].group === 'invoice') }
+}))
 
-const targetJob = computed(() => store.byId(target.value))
-const type = computed(() => targetJob.value?.type ?? newType.value)
-const blNo = computed(() => (doc.value?.kind === 'booking' ? doc.value.fields.bookingNo : doc.value?.blNo) ?? '')
-const match = computed(() => {
-  if (doc.value?.kind === 'shipping') return matchShippingDoc(doc.value, store.jobs)
-  const job = blNo.value ? store.byBlNo(blNo.value) : undefined
-  return job && { job, by: 'booking or BL number' }
-})
-const matched = computed(() => match.value?.job)
-const title = computed(() => {
-  const d = doc.value!
-  if (d.kind === 'booking') return `Booking ${blNo.value}`
-  return d.kind === 'invoice' ? `${INVOICE_KINDS[d.source]} invoice ${d.invoiceNo}` : `${SHIPPING_DOCS[d.docType]} ${d.refNo}`
-})
-// While it's being saved, the invoice is already on screen in its own job.
-const duplicateOf = computed(() => (doc.value?.kind === 'invoice' && !saving.value ? store.invoiceOwner(doc.value.invoiceNo) : undefined))
-const seaJobs = computed(() => store.sorted.filter((j) => ['sea_export', 'sea_export_local', 'sea_import'].includes(j.type)))
-/** How a value on the document compares with what the job already says. */
-function compare(id: string, value: string): { text: string; bad: boolean } | undefined {
-  const old = targetJob.value?.fields[id]
-  if (!old) return undefined
-  if (sameValue(id, old, value)) return { text: 'Agrees with the job', bad: false }
-  const replaces = doc.value?.kind === 'booking' || (doc.value?.kind === 'shipping' && doc.value.docType === 'noa' && id === 'etaPod')
-  return { text: `${replaces ? 'Replaces' : 'Different. Job keeps'}: ${/^\d{4}-\d{2}-\d{2}$/.test(old) ? formatDate(old) : old}`, bad: true }
-}
-
-function suggestAll() {
-  const source = doc.value?.kind === 'invoice' ? doc.value.source : 'carrier'
-  picks.value = doc.value?.kind === 'invoice' ? doc.value.lines.map((l) => suggestCharge(type.value, l.name, source)) : []
-}
+const GROUP_ICONS = { shipment: ClipboardList, invoice: ReceiptText, other: Paperclip }
+const LANES: { group: FileGroup; examples: string }[] = [
+  { group: 'shipment', examples: 'Booking, bill of lading, notice of arrival, commercial invoice, packing list, Form E' },
+  { group: 'invoice', examples: 'Shipping line and haulier invoices' },
+  { group: 'other', examples: 'Scans, quotations, K1 and K2, delivery orders, or a layout the app can\'t read' },
+]
+const STAGES = ['Add files', 'Check each one', 'Done']
 
 const ORDER: ShippingDocType[] = ['bl', 'noa', 'packing_list', 'form_e', 'commercial_invoice']
-/** The BL opens the job, then come the documents that can be matched to it, then costs. */
-const rank = ({ doc: d }: QueuedDoc) => (d.kind === 'booking' ? -1 : d.kind === 'shipping' ? ORDER.indexOf(d.docType) : ORDER.length)
-
-function show(index: number) {
-  current.value = index
-  const d = doc.value
-  if (!d) return
-  error.value = ''
-  payer.value = ''
-  newType.value = d.kind === 'shipping' || (d.kind === 'invoice' && d.direction === 'import') ? 'sea_import' : 'sea_export'
-  jobNo.value = store.suggestJobNo(newType.value)
-  target.value = matched.value?.id ?? 'new'
-  suggestAll()
+/** The BL opens the job, then come the documents that can be matched to it, then costs, then files that are only kept. */
+const rank = ({ doc }: Item) => (!doc ? ORDER.length + 1 : doc.kind === 'booking' ? -1 : doc.kind === 'shipping' ? ORDER.indexOf(doc.docType) : ORDER.length)
+function describe(doc: ParsedDoc): { kind: FileKind; refNo: string } {
+  if (doc.kind === 'booking') return { kind: 'booking', refNo: doc.fields.bookingNo ?? '' }
+  if (doc.kind === 'shipping') return { kind: doc.docType, refNo: doc.refNo }
+  return { kind: `invoice_${doc.source}`, refNo: doc.invoiceNo }
 }
 
-async function open(files: File[]) {
-  if (!files.length) return
+let lastId = 0
+async function open(chosen: File[]) {
+  if (!chosen.length || busy.value) return
   busy.value = true
-  error.value = ''
   failed.value = []
-  saved.value = []
-  queue.value = []
-  const read: QueuedDoc[] = []
-  for (const file of files) {
-    try {
-      read.push({ doc: parseDocument(await readPdf(file)), fileName: file.name })
-    } catch (e) {
-      failed.value.push(`${file.name}: ${(e as Error).message}`)
+  const read: Item[] = []
+  for (const file of chosen) {
+    const bad = await pdfProblem(file)
+    if (bad) {
+      failed.value.push(`${file.name}: ${bad}`)
+      continue
     }
+    // Kept out of Vue's deep tracking: a File must reach the storage untouched.
+    const item: Item = shallowReactive({ id: ++lastId, file, kind: 'other', refNo: '', state: 'todo' })
+    try {
+      item.doc = parseDocument(await readPdf(file))
+      Object.assign(item, describe(item.doc))
+    } catch (e) {
+      item.problem = (e as Error).message
+    }
+    read.push(item)
   }
-  queue.value = read.sort((a, b) => rank(a) - rank(b))
-  show(0)
+  if (read.length) {
+    items.value = [...items.value, ...read].sort((a, b) => rank(a) - rank(b))
+    if (!current.value) next()
+  }
   busy.value = false
 }
 function choose(e: Event) {
@@ -106,143 +97,97 @@ function choose(e: Event) {
 }
 function drop(e: DragEvent) {
   dragging.value = false
-  if (busy.value || saving.value) return
   open([...(e.dataTransfer?.files ?? [])])
 }
-function changeType() {
-  jobNo.value = store.suggestJobNo(newType.value)
-  suggestAll()
+function show(id: number) {
+  currentId.value = id
+  nextTick(() => {
+    // The next document starts at the top, also when the last one was long.
+    if (desk.value && desk.value.getBoundingClientRect().top < 0) desk.value.scrollIntoView()
+  })
 }
-
-async function apply() {
-  if (saving.value) return
-  const d = doc.value!
-  const name = title.value
-  saving.value = true
-  try {
-    if (d.kind === 'invoice') {
-      store.assertNewInvoice(d.invoiceNo)
-      if (picks.value.some((p) => !p.chargeId)) throw new Error('Choose a costing line for every charge.')
-    }
-    const change = (job: Parameters<typeof applyBooking>[0]) => {
-      if (d.kind === 'booking') return applyBooking(job, d.fields, fileName.value)
-      if (d.kind === 'shipping') return applyShippingDoc(job, d, fileName.value)
-      const lines = d.lines.map((l, i) => ({ ...l, chargeId: picks.value[i]!.chargeId }))
-      // A job opened from its invoice takes the BL number from it.
-      const fields = targetJob.value ? d.fields : { ...d.fields, mblNo: d.blNo }
-      applyInvoice(job, { kind: d.source, supplier: d.supplier, invoiceNo: d.invoiceNo, date: d.date, fileName: fileName.value, lines, ...(payer.value === 'customer' && { paidByCustomer: true }) }, fields, d.containers)
-    }
-    let id = targetJob.value?.id
-    if (id) await store.update(id, change)
-    else id = await store.create(newType.value, jobNo.value, change)
-    saved.value.push(`${name} saved to ${store.byId(id)?.jobNo ?? 'the job'}`)
-    if (current.value + 1 < queue.value.length) {
-      show(current.value + 1)
-      window.scrollTo({ top: 0 })
-    } else if (!failed.value.length) {
-      router.push({ path: `/jobs/${id}`, query: d.kind === 'invoice' ? { tab: 'costing' } : {} })
-    } else queue.value = [] // Stay, so the files that couldn't be read are not missed.
-  } catch (e) {
-    error.value = `Not saved. ${(e as Error).message}`
-  } finally {
-    saving.value = false
-  }
+const next = () => show(items.value.find((i) => i.state === 'todo')?.id ?? -1)
+function onSaved(item: Item, { kind, ...job }: { id: string; jobNo: string; kind: FileKind }) {
+  Object.assign(item, { state: 'saved', job, kind })
+  next()
 }
+function skip(item: Item) {
+  item.state = 'skipped'
+  next()
+}
+function restart() {
+  items.value = []
+  failed.value = []
+}
+const itemName = (i: Item) => (i.refNo || i.doc ? `${FILE_KINDS[i.kind].label} ${i.refNo}` : i.file.name)
 </script>
 
 <template>
-  <h1>Upload document</h1>
-  <p class="muted">Bookings, BLs, arrival notices, packing lists, commercial invoices and Form E fill in the job sheet. Shipping line and haulier invoices fill in the costing sheet. You check everything before it's saved.</p>
-
-  <label class="drop" :class="{ over: dragging }" @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="drop">
-    <span class="tile big"><component :is="busy ? LoaderCircle : CloudUpload" :class="{ spin: busy }" /></span>
-    <strong>{{ busy ? 'Reading…' : 'Choose PDFs or drop them here' }}</strong>
-    <span>You can add all the documents for a shipment at once. They're read on this device and aren't sent anywhere.</span>
-    <input type="file" accept="application/pdf,.pdf" multiple class="file" :disabled="busy || saving" @change="choose" />
-    <span>Layouts it knows so far: Sinokor booking and invoice, CMA CGM / CNC waybill, arrival notice and invoice, Superb Logistics invoice, JinkoSolar invoice and packing list, and Chinese Form E.</span>
-  </label>
-  <p v-for="f in failed" :key="f" class="error gap" role="alert">{{ f }}</p>
-  <ul v-if="saved.length" class="saved" role="status"><li v-for="t in saved" :key="t"><Check /> {{ t }}</li></ul>
-  <p v-if="error" class="error" role="alert">{{ error }}</p>
-
-  <form v-if="doc" :inert="saving" @submit.prevent="apply">
-    <section>
-      <p v-if="queue.length > 1" class="muted">Document {{ current + 1 }} of {{ queue.length }}</p>
-      <h2><FileText />{{ title }}</h2>
-      <p class="muted">{{ fileName }}<template v-if="doc.kind === 'invoice'"> · {{ doc.supplier }} · {{ formatDate(doc.date) }} · for BL {{ blNo || 'not found' }}</template></p>
-
-      <p v-if="duplicateOf" class="error" role="alert">This invoice is already in job {{ duplicateOf.jobNo }}, so it can't be added again.</p>
-      <p v-else-if="matched" class="notice">Matches job <strong>{{ matched.jobNo }}</strong> by its {{ match?.by }}.</p>
-      <p v-else-if="doc.kind === 'invoice'" class="notice warn">No job has booking or BL number <strong>{{ blNo || '(not found)' }}</strong>. Create a job for it, or pick the right job yourself.</p>
-      <p v-else-if="doc.kind === 'shipping'" class="notice" :class="{ warn: doc.docType !== 'bl' }">
-        <template v-if="blNo">No job has BL number <strong>{{ blNo }}</strong> yet.</template><template v-else>No single job matches this document.</template>
-        A new job will be opened, unless you pick one yourself.</p>
-      <p v-else class="notice">No job has this booking number yet, so a new job sheet will be opened.</p>
-
-      <div class="form">
-        <label>Save to
-          <select v-model="target" @change="suggestAll">
-            <option value="new">A new job</option>
-            <option v-for="j in seaJobs" :key="j.id" :value="j.id">{{ j.jobNo }} · {{ j.fields.bookingNo || j.fields.mblNo || 'no booking number' }}</option>
-          </select>
-        </label>
-        <template v-if="target === 'new'">
-          <label>Job number <input v-model="jobNo" required maxlength="40" /></label>
-          <label>Job type
-            <select v-model="newType" @change="changeType"><option v-for="t in (['sea_export', 'sea_export_local', 'sea_import'] as const)" :key="t" :value="t">{{ JOB_TYPES[t].label }}</option></select>
-          </label>
-        </template>
-      </div>
-      <p v-if="targetJob && matched?.id !== targetJob.id" class="notice warn">Nothing on this document ties it to job {{ targetJob.jobNo }}. Check that it's the right job.</p>
-      <fieldset v-if="doc.kind === 'invoice' && doc.billedTo" class="notice warn payer">
-        <legend>This invoice is addressed to {{ doc.billedTo }}. Who pays it?</legend>
-        <label class="check"><input v-model="payer" type="radio" name="payer" value="us" required /> We pay it, so add it to our costs</label>
-        <label class="check"><input v-model="payer" type="radio" name="payer" value="customer" required /> The customer pays it, so keep it on record only</label>
-      </fieldset>
-    </section>
-
-    <section v-if="doc.kind === 'invoice'">
-      <h2><Coins />Costs for the costing sheet</h2>
-      <p v-if="!doc.totalMatches" class="error">The lines add up to RM {{ money(sum(doc.lines.map((l) => l.myr))) }}, but the invoice says {{ doc.statedTotal === null ? 'nothing the app could read' : `RM ${money(doc.statedTotal)}` }}. Check it against the PDF.</p>
-      <div class="scroll">
-        <table class="costing">
-          <thead><tr><th>On the invoice</th><th>Goes to costing line</th><th class="num">Original</th><th class="num">Rate</th><th class="num">RM</th></tr></thead>
-          <tbody>
-            <tr v-for="(l, i) in doc.lines" :key="i">
-              <td>{{ l.name }}</td>
-              <td>
-                <select v-model="picks[i]!.chargeId" :aria-label="`Costing line for ${l.name}`" required @change="picks[i]!.sure = true">
-                  <option value="" disabled>Choose a line</option>
-                  <option v-for="c in CHARGES[type]" :key="c.id" :value="c.id">{{ c.code }} {{ c.label }}</option>
-                </select>
-                <small v-if="!picks[i]!.sure" class="loss">No obvious match, please check</small>
-              </td>
-              <td class="num">{{ l.foreign === null ? '' : `${l.currency} ${money(l.foreign)}` }}</td>
-              <td class="num">{{ l.foreign === null ? '' : l.rate }}</td>
-              <td class="num">{{ money(l.myr) }}</td>
-            </tr>
-          </tbody>
-          <tfoot><tr><th colspan="4">Total<template v-if="doc.totalMatches">, same as the invoice</template></th><th class="num">{{ money(sum(doc.lines.map((l) => l.myr))) }}</th></tr></tfoot>
-        </table>
-      </div>
-    </section>
-
-    <section>
-      <h2><ClipboardList />{{ doc.kind === 'invoice' ? 'Shipment on this invoice' : 'Details for the job sheet' }}</h2>
-      <dl class="facts">
-        <div v-for="(value, id) in doc.fields" :key="id">
-          <dt>{{ fieldLabel(type, String(id)) }}</dt>
-          <dd>{{ /^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDate(value) : value.replace(/(\d)T(\d)/, '$1 $2') }}
-            <small v-if="compare(String(id), value)" :class="{ loss: compare(String(id), value)!.bad }">{{ compare(String(id), value)!.text }}</small></dd>
-        </div>
-        <div v-if="doc.kind !== 'booking' && doc.containers.length"><dt>Containers</dt><dd>{{ doc.containers.join(', ') }}</dd></div>
-      </dl>
-      <div v-if="doc.kind === 'booking'" class="notice warn after"><strong>Not on this booking, to fill in yourself:</strong> {{ doc.missing.join(', ') }}.</div>
-    </section>
-    <div class="row after">
-      <button class="btn primary" :disabled="saving || !!duplicateOf"><Save />{{ saving ? 'Saving…' : target === 'new' ? 'Create job' : `Save to ${targetJob?.jobNo}` }}</button>
-      <button v-if="current + 1 < queue.length" type="button" class="btn" :disabled="saving" @click="show(current + 1)"><SkipForward />Skip this one</button>
-      <button type="button" class="btn" :disabled="saving" @click="queue = []">Cancel</button>
+  <div class="head upload-head">
+    <div>
+      <h1>Upload documents</h1>
+      <p class="muted">The app reads what it can. You check it, and the PDF is kept with the job.<template v-if="forJob"> Adding to job <strong>{{ forJob.jobNo }}</strong>, unless a document clearly belongs to another job.</template></p>
     </div>
-  </form>
+    <ol class="stages" aria-label="Progress">
+      <li v-for="(s, i) in STAGES" :key="s" :class="{ done: stage > i + 1 }" :aria-current="stage === i + 1 ? 'step' : undefined"><span><Check v-if="stage > i + 1" /><template v-else>{{ i + 1 }}</template></span>{{ s }}</li>
+    </ol>
+  </div>
+  <p v-for="f in failed" :key="f" class="error gap" role="alert">{{ f }}</p>
+
+  <template v-if="stage === 1">
+    <label class="drop" :class="{ over: dragging }" @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="drop">
+      <span class="tile big"><component :is="busy ? LoaderCircle : CloudUpload" :class="{ spin: busy }" /></span>
+      <strong>{{ busy ? 'Reading…' : 'Choose PDFs or drop them here' }}</strong>
+      <span>Add everything for a shipment at once. PDF only, up to {{ MAX_MB }} MB each.</span>
+      <input type="file" accept="application/pdf,.pdf" multiple class="file" :disabled="busy" @change="choose" />
+    </label>
+    <h2 class="lanes-title">What happens to each file</h2>
+    <ul class="lanes">
+      <li v-for="l in LANES" :key="l.group">
+        <span class="tile" :class="l.group"><component :is="GROUP_ICONS[l.group]" /></span>
+        <div><strong>{{ FILE_GROUPS[l.group].label }}</strong><p>{{ l.examples }}</p><span class="badge"><ArrowRight />{{ FILE_GROUPS[l.group].fills }}</span></div>
+      </li>
+    </ul>
+    <details class="layouts"><summary>Layouts the app can read</summary>
+      <p>Sinokor booking and invoice, CMA CGM / CNC waybill, arrival notice and invoice, Superb Logistics invoice, JinkoSolar invoice and packing list, and Chinese Form E. Anything else is kept as a PDF.</p></details>
+  </template>
+
+  <div v-else-if="current" ref="desk" class="desk">
+    <aside class="queue" aria-label="Files">
+      <p class="muted" role="status">{{ checked }} of {{ items.length }} checked</p>
+      <template v-for="g in groups" :key="g.id">
+        <h2><component :is="GROUP_ICONS[g.id]" />{{ g.label }}</h2>
+        <ul>
+          <li v-for="i in g.items" :key="i.id">
+            <button type="button" :class="i.state" :aria-current="i.id === currentId ? 'true' : undefined" :disabled="i.state === 'saved'" @click="show(i.id)">
+              <span class="queue-dot"><Check v-if="i.state === 'saved'" /><Minus v-else-if="i.state === 'skipped'" /></span>
+              <span><strong>{{ FILE_KINDS[i.kind].label }}</strong><small>{{ i.state === 'saved' ? `Saved to ${i.job!.jobNo}` : i.state === 'skipped' ? 'Skipped' : i.refNo || i.file.name }}</small></span>
+            </button>
+          </li>
+        </ul>
+      </template>
+      <label class="btn small more"><component :is="busy ? LoaderCircle : Plus" :class="{ spin: busy }" />Add files<input type="file" accept="application/pdf,.pdf" multiple class="file" :disabled="busy" @change="choose" /></label>
+    </aside>
+    <section class="preview" aria-label="The PDF"><PdfView :file="current.file"><span class="pdf-name">{{ current.file.name }}</span></PdfView></section>
+    <section class="details">
+      <p class="kicker"><FileText />{{ FILE_KINDS[current.kind].label }}</p>
+      <h2 class="doc-title">{{ current.refNo || current.file.name }}</h2>
+      <CheckDocument :key="current.id" :file="current.file" :doc="current.doc" :kind="current.kind" :ref-no="current.refNo" :problem="current.problem" :job-id="jobId"
+        @saved="onSaved(current, $event)" @skip="skip(current)" />
+    </section>
+  </div>
+
+  <div v-else class="finished">
+    <span class="tile big" :class="{ good: saved.length }"><component :is="saved.length ? Check : Minus" /></span>
+    <h2 role="status">{{ saved.length ? `${saved.length} of ${items.length} ${items.length === 1 ? 'document' : 'documents'} saved` : 'Nothing was saved' }}</h2>
+    <ul v-if="savedJobs.length" class="lanes">
+      <li v-for="j in savedJobs" :key="j.id"><div>
+        <strong>Job {{ j.jobNo }}</strong>
+        <p v-for="i in j.items" :key="i.id"><Check /> {{ itemName(i) }}</p>
+        <div class="row after"><RouterLink :to="`/jobs/${j.id}`" class="btn primary small"><ClipboardList />Open job</RouterLink><RouterLink :to="`/jobs/${j.id}?tab=documents`" class="btn small"><FolderOpen />Its PDFs</RouterLink>
+          <RouterLink v-if="j.costs" :to="`/jobs/${j.id}?tab=costing`" class="btn small"><Calculator />Costing</RouterLink></div>
+      </div></li>
+    </ul>
+    <button type="button" class="btn" @click="restart"><CloudUpload />Upload more</button>
+  </div>
 </template>

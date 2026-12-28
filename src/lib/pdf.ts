@@ -1,10 +1,18 @@
 import type { TextItem } from './pdfText'
 
-/** Reads a PDF's text in the browser. The file is not sent anywhere. */
-export async function readPdf(file: File): Promise<TextItem[]> {
+/** Opens a PDF in the browser. The extra files let it show scans and Chinese text. */
+export async function openPdf(file: Blob) {
   const [pdfjs, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')])
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default
-  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) })
+  return pdfjs.getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    cMapUrl: '/pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: '/pdfjs/standard_fonts/', wasmUrl: '/pdfjs/wasm/', iccUrl: '/pdfjs/iccs/',
+  })
+}
+
+/** Reads a PDF's text. */
+export async function readPdf(file: Blob): Promise<TextItem[]> {
+  const task = await openPdf(file)
   try {
     const doc = await task.promise
     const items: TextItem[] = []

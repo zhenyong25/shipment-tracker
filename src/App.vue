@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { CircleUser, CloudUpload, Globe2, LayoutList, LoaderCircle, Plus, TriangleAlert, X } from '@lucide/vue'
+import { CircleUser, CloudUpload, FolderOpen, Globe2, LayoutList, LoaderCircle, Plus, TriangleAlert, X } from '@lucide/vue'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import BrandMark from './components/BrandMark.vue'
+import FileViewer from './components/FileViewer.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import SharedGate from './components/SharedGate.vue'
 import { isShared } from './config'
@@ -26,6 +27,7 @@ const immersive = computed(() => signedOut.value || (inside.value && !!route.met
         <nav aria-label="Main">
           <RouterLink to="/"><Globe2 />Globe</RouterLink>
           <RouterLink to="/jobs"><LayoutList />Jobs</RouterLink>
+          <RouterLink to="/documents"><FolderOpen />Documents</RouterLink>
           <RouterLink to="/jobs/new"><Plus />New job</RouterLink>
           <RouterLink v-if="isShared" to="/account"><CircleUser />Account</RouterLink>
         </nav>
@@ -43,5 +45,6 @@ const immersive = computed(() => signedOut.value || (inside.value && !!route.met
     </component>
   </main>
   <div v-if="store.problem" class="toast" role="alert"><TriangleAlert /><span>{{ store.problem }}</span><button type="button" class="icon-btn" aria-label="Close" @click="store.problem = ''"><X /></button></div>
+  <FileViewer v-if="inside" />
   <ConfirmDialog />
 </template>

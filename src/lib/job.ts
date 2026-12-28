@@ -1,4 +1,5 @@
 import { CHARGES } from './charges'
+import type { StoredFile } from './files'
 import type { ShippingDocType } from './shippingDocs'
 import { isImport, JOB_TYPES, type InvoiceKind, type JobType } from './jobTypes'
 
@@ -48,6 +49,8 @@ export interface Job {
   invoices: SupplierInvoice[]
   bookingFile?: string
   received?: ReceivedDoc[]
+  /** PDFs in the file storage. */
+  files?: StoredFile[]
 }
 
 export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100

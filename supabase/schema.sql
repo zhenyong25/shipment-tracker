@@ -1,5 +1,5 @@
--- The shared database: run all of this once in the Supabase SQL Editor.
--- It can be run again safely; it never deletes jobs.
+-- The shared database and file storage: run all of this once in the Supabase SQL Editor.
+-- It can be run again safely; it never deletes jobs or files.
 
 create schema if not exists private;
 
@@ -85,3 +85,21 @@ create policy "Staff see the staff list" on public.staff for select to authentic
 drop policy if exists "Staff manage jobs" on public.jobs;
 create policy "Staff manage jobs" on public.jobs for all to authenticated
   using ((select private.is_staff())) with check ((select private.is_staff()));
+
+-- The PDFs. Private: they can only be opened by staff who are signed in.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('documents', 'documents', false, 20971520, array['application/pdf'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+-- A stored PDF can be opened, added or deleted, but not changed.
+drop policy if exists "Staff open documents" on storage.objects;
+create policy "Staff open documents" on storage.objects for select to authenticated
+  using (bucket_id = 'documents' and (select private.is_staff()));
+
+drop policy if exists "Staff add documents" on storage.objects;
+create policy "Staff add documents" on storage.objects for insert to authenticated
+  with check (bucket_id = 'documents' and (select private.is_staff()));
+
+drop policy if exists "Staff delete documents" on storage.objects;
+create policy "Staff delete documents" on storage.objects for delete to authenticated
+  using (bucket_id = 'documents' and (select private.is_staff()));
