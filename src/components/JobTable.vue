@@ -1,0 +1,27 @@
+<script setup lang="ts">
+import { customer, formatDate, progressLabel, siIsUrgent, type Job } from '../lib/job'
+import { JOB_TYPES } from '../lib/jobTypes'
+
+defineProps<{ jobs: Job[] }>()
+</script>
+
+<template>
+  <table class="list">
+    <thead>
+      <tr><th>Job</th><th>Customer</th><th>Vessel / flight</th><th>Route</th><th>ETD</th><th>Next</th></tr>
+    </thead>
+    <tbody>
+      <tr v-for="j in jobs" :key="j.id">
+        <td><RouterLink :to="`/jobs/${j.id}`" class="ref">{{ j.jobNo }}</RouterLink><small>{{ JOB_TYPES[j.type].label }}</small></td>
+        <td>{{ customer(j) || 'Not set' }}</td>
+        <td>{{ j.fields.vessel }}<small v-if="j.fields.bookingNo || j.fields.mblNo">{{ j.fields.bookingNo || j.fields.mblNo }}</small></td>
+        <td>{{ j.fields.pol || '?' }} → {{ j.fields.pod || '?' }}</td>
+        <td class="eta"><span class="cell-label">ETD </span>{{ formatDate(j.fields.etdPol) }}</td>
+        <td><span class="badges">
+          <span class="badge" :class="{ done: j.completed }">{{ progressLabel(j) }}</span>
+          <span v-if="siIsUrgent(j)" class="badge late">SI due</span>
+        </span></td>
+      </tr>
+    </tbody>
+  </table>
+</template>

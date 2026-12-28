@@ -1,0 +1,104 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { CHARGES, type ChargeRow } from '../lib/charges'
+import { formatDate, invoiceLinesFor, invoiceTotal, money, sum, totals, type ChargeEntry, type Job } from '../lib/job'
+import { JOB_TYPES } from '../lib/jobTypes'
+import { removeInvoice } from '../stores/jobs'
+
+const props = defineProps<{ job: Job; save: (change: (job: Job) => void) => void }>()
+
+const usd = computed(() => JOB_TYPES[props.job.type].usd)
+const total = computed(() => totals(props.job))
+const rows = computed(() => CHARGES[props.job.type].map((row) => ({ row, entry: props.job.charges[row.id] ?? {}, lines: invoiceLinesFor(props.job, row.id) })))
+const isUsed = (r: { entry: ChargeEntry; lines: unknown[] }) => r.lines.length > 0 || Object.keys(r.entry).length > 0
+const showAll = ref(!rows.value.some(isUsed))
+const shown = computed(() => (showAll.value ? rows.value : rows.value.filter(isUsed)))
+
+const isNewSection = (i: number) => i === 0 || shown.value[i]!.row.section !== shown.value[i - 1]!.row.section
+
+function parse(e: Event): number | undefined {
+  const { value } = e.target as HTMLInputElement
+  return value === '' ? undefined : Number(value)
+}
+function setEntry(row: ChargeRow, key: keyof ChargeEntry, e: Event) {
+  const value = parse(e)
+  props.save((job) => {
+    const entry = { ...job.charges[row.id], [key]: value }
+    if (value === undefined) delete entry[key]
+    if (Object.keys(entry).length) job.charges[row.id] = entry
+    else delete job.charges[row.id]
+  })
+}
+function setRate(e: Event) {
+  const value = parse(e)
+  props.save((job) => (job.fxRate = value))
+}
+function confirmRemove(no: string) {
+  if (confirm(`Remove invoice ${no} and its costs from this job?`)) {
+    props.save((job) => removeInvoice(job, no))
+  }
+}
+const columns = computed(() =>
+  usd.value
+    ? ([['cost', 'Cost (RM)'], ['amount', 'Amount (RM)'], ['costUsd', 'Cost (USD)'], ['amountUsd', 'Amount (USD)']] as const)
+    : ([['cost', 'Cost (RM)'], ['amount', 'Amount (RM)']] as const),
+)
+</script>
+
+<template>
+  <dl class="facts">
+    <div><dt>Total cost</dt><dd>RM {{ money(total.cost) }}<template v-if="total.costUsd"> + USD {{ money(total.costUsd) }}</template></dd></div>
+    <div><dt>Total to bill</dt><dd>RM {{ money(total.amount) }}<template v-if="total.amountUsd"> + USD {{ money(total.amountUsd) }}</template></dd></div>
+    <div><dt>Profit</dt>
+      <dd v-if="total.profit === null">Enter the USD rate</dd>
+      <dd v-else-if="total.amount === 0 && total.amountUsd === 0">Nothing billed yet</dd>
+      <dd v-else :class="{ loss: total.profit < 0 }">RM {{ money(total.profit) }}</dd>
+    </div>
+    <div v-if="usd"><label class="rate">USD to RM rate, for the USD columns
+      <input type="number" step="0.0001" min="0" :value="job.fxRate" @change="setRate" /></label></div>
+  </dl>
+
+  <section v-if="job.invoices.length">
+    <h2>Carrier invoices</h2>
+    <ul class="invoices">
+      <li v-for="inv in job.invoices" :key="inv.invoiceNo">
+        <span><strong>{{ inv.invoiceNo }}</strong> · {{ formatDate(inv.date) }} · RM {{ money(invoiceTotal(inv)) }}<small>{{ inv.fileName }}</small></span>
+        <button type="button" class="btn" @click="confirmRemove(inv.invoiceNo)">Remove</button>
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <div class="head">
+      <div>
+        <h2>Charges</h2>
+        <p class="muted">Cost is what you pay. Amount is what you bill the customer.</p>
+      </div>
+      <button type="button" class="btn" @click="showAll = !showAll">{{ showAll ? 'Show used charges only' : `Show all ${rows.length} charges` }}</button>
+    </div>
+    <p v-if="!shown.length" class="muted">No charges entered yet.</p>
+    <div v-else class="scroll">
+      <table class="costing">
+        <thead><tr><th>Code</th><th>Charge</th><th v-for="[, label] in columns" :key="label" class="num">{{ label }}</th></tr></thead>
+        <tbody>
+          <template v-for="(r, i) in shown" :key="r.row.id">
+            <tr v-if="isNewSection(i)" class="section"><th :colspan="2 + columns.length">{{ r.row.section }}</th></tr>
+            <tr>
+              <td class="code">{{ r.row.code }}</td>
+              <td>{{ r.row.label }}<small v-if="r.row.note">{{ r.row.note }}</small>
+                <small v-for="(l, n) in r.lines" :key="n">
+                  {{ l.name }}: <template v-if="l.foreign !== null">{{ l.currency }} {{ money(l.foreign) }} × {{ l.rate }} = </template>RM {{ money(l.myr) }}
+                </small>
+              </td>
+              <td v-for="[key, label] in columns" :key="key" class="num">
+                <strong v-if="key === 'cost' && r.lines.length" class="from-invoice">{{ money(sum(r.lines.map((l) => l.myr))) }}</strong>
+                <input type="number" step="0.01" :aria-label="`${r.row.label}, ${key === 'cost' && r.lines.length ? 'extra ' : ''}${label}`"
+                  :placeholder="key === 'cost' && r.lines.length ? 'Extra' : ''" :value="r.entry[key]" @change="setEntry(r.row, key, $event)" />
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</template>
