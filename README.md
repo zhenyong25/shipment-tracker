@@ -82,7 +82,7 @@ After that, merging to `main` publishes the app.
 
 ## Logo
 
-Save the company logo as `src/assets/brand/logo.svg` (or `logo.png`, `logo.webp`). It then shows in the header and on the sign-in page. Until then the app writes out the name in `src/lib/brand.ts`.
+The logo is `src/assets/brand/logo.png`. It shows in the header and on the sign-in page. To change it, replace that file (`logo.svg` and `logo.webp` work too, but keep only one). The browser tab uses `public/favicon.png`.
 
 ## Credits
 
