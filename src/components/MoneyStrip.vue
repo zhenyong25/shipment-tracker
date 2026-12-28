@@ -28,6 +28,6 @@ const costing = { query: { tab: 'costing' } }
       <div class="result"><dt><Percent />Margin</dt><dd>{{ m.margin === null ? 'Not known yet' : percent(m.margin) }}</dd></div>
       <div v-if="cargo || isImport(job.type)"><dt><Package />Cargo value</dt><dd>{{ cargo || 'Not set' }}<small v-if="cargoMyr">About RM {{ money(cargoMyr) }}</small><small v-else-if="!cargo">Comes from the commercial invoice</small></dd></div>
     </dl>
-    <p v-if="over.length" class="over"><TriangleAlert /><span><strong>Supplier invoices are RM {{ money(sum(over.map((o) => o.over))) }} over plan.</strong> <template v-for="(o, i) in over" :key="o.chargeId">{{ i ? ', ' : '' }}{{ o.label }} +{{ money(o.over) }}</template></span></p>
+    <p v-if="over.length" class="over-plan"><TriangleAlert /><span><strong>Supplier invoices are RM {{ money(sum(over.map((o) => o.over))) }} over plan.</strong> <template v-for="(o, i) in over" :key="o.chargeId">{{ i ? ', ' : '' }}{{ o.label }} +{{ money(o.over) }}</template></span></p>
   </section>
 </template>

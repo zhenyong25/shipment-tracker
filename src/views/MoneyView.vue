@@ -199,7 +199,7 @@ const empty = computed(() => rows.value.filter((r) => r.state === 'empty').lengt
         <tbody>
           <tr v-for="g in shownGroups" :key="g.name" :title="`${g.name}: revenue RM ${money(g.selling)}, cost RM ${money(g.cost)}`">
             <th scope="row">{{ g.name }}<small>{{ g.jobs }} {{ g.jobs === 1 ? 'job' : 'jobs' }} · RM {{ money(g.selling) }} revenue</small></th>
-            <td class="track" aria-hidden="true"><span><i class="zero" :style="{ left: `${scale.zero}%` }"></i><i class="bar" :class="{ minus: g.profit < 0 }" :style="scale.bar(g.profit)"></i></span></td>
+            <td class="bar-track" aria-hidden="true"><span><i class="zero" :style="{ left: `${scale.zero}%` }"></i><i class="bar" :class="{ minus: g.profit < 0 }" :style="scale.bar(g.profit)"></i></span></td>
             <td class="num" :class="{ loss: g.profit < 0 }">RM {{ money(g.profit) }}</td>
             <td class="num">{{ percent(g.margin) }}</td>
           </tr>

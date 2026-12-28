@@ -499,8 +499,8 @@ main.wrap:has(.desk) { max-width: 1760px; }
 .money-strip dd { margin: 2px 0 0; font-size: 1.1875rem; font-weight: 700; overflow-wrap: anywhere; }
 .money-strip dd a { font-size: 1rem; font-weight: 600; }
 .money-strip.gain .result dd, .money-list .gain { color: var(--done); } .money-strip.loss .result dd { color: var(--late); }
-.over { display: flex; gap: 10px; margin: 0; padding: 10px 22px; background: var(--late-bg); color: var(--late); }
-.over .lucide { margin-top: .2em; }
+.over-plan { display: flex; gap: 10px; margin: 0; padding: 10px 22px; background: var(--late-bg); color: var(--late); }
+.over-plan .lucide { margin-top: .2em; }
 .month { min-width: 200px; }
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; }
 .tiles > div { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 18px 20px; }
@@ -525,13 +525,13 @@ main.wrap:has(.desk) { max-width: 1760px; }
 .bars th, .bars td { padding: 8px 0 8px 16px; border-top: 1px solid var(--line); text-align: left; font-weight: 400; }
 .bars thead th { border: 0; padding-block: 0 6px; font-size: .875rem; font-weight: 600; color: var(--muted); }
 .bars th:first-child { padding-left: 0; min-width: 300px; overflow-wrap: anywhere; } .bars tbody th { font-weight: 600; }
-.bars .track { width: 100%; min-width: 120px; }
+.bars .bar-track { width: 100%; min-width: 120px; }
 .bars .num, .money-list .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bars td.num { font-weight: 600; } .bars td.num:last-child { font-weight: 400; width: 80px; }
-.track span { position: relative; display: block; height: 16px; }
-.track .bar { position: absolute; top: 0; bottom: 0; border-radius: 0 4px 4px 0; background: light-dark(#007d9c, #1aa3c4); }
-.track .bar.minus { border-radius: 4px 0 0 4px; background: light-dark(#c0391b, #e2694c); }
-.track .zero { position: absolute; top: -9px; bottom: -9px; width: 1px; background: var(--field); }
+.bar-track span { position: relative; display: block; height: 16px; }
+.bar-track .bar { position: absolute; top: 0; bottom: 0; border-radius: 0 4px 4px 0; background: light-dark(#007d9c, #1aa3c4); }
+.bar-track .bar.minus { border-radius: 4px 0 0 4px; background: light-dark(#c0391b, #e2694c); }
+.bar-track .zero { position: absolute; top: -9px; bottom: -9px; width: 1px; background: var(--field); }
 .by-job { margin-bottom: 0; align-items: end; }
 .money-list thead button { display: inline-flex; align-items: center; gap: 4px; padding: 4px 0; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; white-space: nowrap; }
 .money-list thead button:hover, .money-list [aria-sort] button { color: var(--text); }
@@ -626,9 +626,9 @@ a.avatar:hover, a.avatar.router-link-exact-active { border-color: var(--accent);
   .tiles > div { padding: 14px; } .tiles dd { font-size: 1.25rem; }
   .todo li { flex-wrap: wrap; } .todo .fill { flex: 1 1 55%; }
   .phone-sort { display: grid; }
-  .bars, .bars tbody { display: block; } .bars th:first-child { min-width: 0; } .bars .track { min-width: 0; } .bars thead { display: none; }
+  .bars, .bars tbody { display: block; } .bars th:first-child { min-width: 0; } .bars .bar-track { min-width: 0; } .bars thead { display: none; }
   .bars tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--line); }
-  .bars tbody th, .bars tbody td { padding: 0; border: 0; width: auto !important; } .bars .track { grid-column: 1 / -1; order: 1; } .bars .track .zero { top: 0; bottom: 0; } .bars td.num:last-child { order: 2; grid-column: 1 / -1; text-align: left; color: var(--muted); }
+  .bars tbody th, .bars tbody td { padding: 0; border: 0; width: auto !important; } .bars .bar-track { grid-column: 1 / -1; order: 1; } .bars .bar-track .zero { top: 0; bottom: 0; } .bars td.num:last-child { order: 2; grid-column: 1 / -1; text-align: left; color: var(--muted); }
   .bars td.num:last-child::before { content: 'Margin '; }
   .money-list td[data-label] { display: flex; justify-content: space-between; gap: 16px; text-align: right; }
   .money-list td[data-label] { justify-content: flex-end; } .money-list td { padding: 0; }
