@@ -860,3 +860,7 @@ a.badge { text-decoration: none; } .panel > .head h2 { overflow-wrap: anywhere; 
 @media (max-width: 720px) {
   .record-list td[data-label] { display: flex; justify-content: space-between; gap: 14px; text-align: right; } .record-list td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: .875rem; text-align: left; flex: none; }
 }
+
+/* Customers */
+.aging-tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } .aging-tiles dd { font-size: 1.25rem; } .markup .new-name { width: min(320px, 70vw); } .pay-form { flex: 1 1 100%; } .aging.nil { color: var(--muted); }
+@media (min-width: 721px) and (max-width: 1000px) { .record-list .aging { display: none; } }

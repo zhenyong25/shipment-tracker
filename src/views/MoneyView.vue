@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import PlaceName from '../components/PlaceName.vue'
 import {
-  ArrowDown, ArrowDownToLine, ArrowRight, ArrowUp, ArrowUpFromLine, BadgeCheck, ChartNoAxesColumn, CircleDollarSign, Coins, Layers, Percent, ReceiptText, TrendingDown, TrendingUp, TriangleAlert, Truck, Undo2, Wallet,
+  ArrowDown, ArrowDownToLine, ArrowRight, ArrowUp, ArrowUpFromLine, BadgeCheck, ChartNoAxesColumn, CircleDollarSign, Coins, HandCoins, Layers, Percent, ReceiptText, TrendingDown, TrendingUp, TriangleAlert, Truck, Undo2, Wallet,
 } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -137,6 +137,7 @@ const empty = computed(() => rows.value.filter((r) => r.state === 'empty').lengt
 <template>
   <div class="head">
     <div><h1>Money</h1><p class="muted">In RM. A job counts in the month of its ETA for imports, or its ETD for exports.</p></div>
+    <RouterLink to="/customers" class="btn"><HandCoins />Who owes us</RouterLink>
     <label v-if="store.jobs.length" class="month">Month
       <select :value="month" @change="choose({ month: ($event.target as HTMLSelectElement).value })"><option v-for="m in months" :key="m" :value="m">{{ monthName(m) }}</option><option value="all">All months</option></select>
     </label>

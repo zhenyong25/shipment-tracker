@@ -27,6 +27,8 @@ export const router = createRouter({
     { path: '/quotes', component: () => import('./views/QuotesView.vue'), meta: { title: 'Quotes' } },
     { path: '/quotes/:id', component: () => import('./views/QuoteView.vue'), props: true, meta: { title: 'Quotation' } },
     { path: '/rates/:id', component: () => import('./views/RateView.vue'), props: true, meta: { title: 'Carrier rate' } },
+    { path: '/customers', component: () => import('./views/CustomersView.vue'), meta: { title: 'Customers' } },
+    { path: '/customers/:name', component: () => import('./views/CustomerView.vue'), props: true, meta: { title: 'Customer' } },
     { path: '/money', component: MoneyView, meta: { title: 'Money' } },
     ...(isShared ? [
       { path: '/account', component: AccountView, meta: { title: 'Account' } },
