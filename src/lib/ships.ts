@@ -5,11 +5,11 @@ export type ShipSize = 'feeder' | 'standard' | 'large'
 /** How a ship looks on the globe. */
 export interface ShipLook { size: ShipSize; hull: string }
 
-/** Hull colours close to what these shipping lines use. */
-const LINES: [line: RegExp, hull: string][] = [
-  [/\b(CMA|CNC|ANL|APL)\b/i, '#1d4a86'], [/MAERSK|SEALAND/i, '#62b5dc'], [/\bMSC\b|MEDITERRANEAN SHIPPING/i, '#8a7a55'], [/EVERGREEN|\bEVER \w/i, '#1c7a48'],
-  [/OCEAN NETWORK|\bONE \w/i, '#c2297c'], [/HAPAG/i, '#d5601f'], [/COSCO|OOCL/i, '#5b6b7a'], [/SINOKOR|\bSNL\b/i, '#a52a32'], [/\bHMM\b|HYUNDAI/i, '#27507a'],
-  [/YANG MING|\bYM \w/i, '#6d7f8c'], [/WAN HAI/i, '#2c6fae'], [/KMTC/i, '#b5452c'], [/\bPIL\b|PACIFIC INTERNATIONAL|KOTA \w/i, '#8f2f2a'], [/\bZIM\b/i, '#3b4a5a'],
+/** Shipping lines, with a hull colour close to what each one uses. */
+const LINES: [line: RegExp, hull: string, name: string][] = [
+  [/\b(CMA|CNC|ANL|APL)\b/i, '#1d4a86', 'CMA CGM'], [/MAERSK|SEALAND/i, '#62b5dc', 'Maersk'], [/\bMSC\b|MEDITERRANEAN SHIPPING/i, '#8a7a55', 'MSC'], [/EVERGREEN|\bEVER \w/i, '#1c7a48', 'Evergreen'],
+  [/OCEAN NETWORK|\bONE \w/i, '#c2297c', 'ONE'], [/HAPAG/i, '#d5601f', 'Hapag-Lloyd'], [/COSCO|OOCL/i, '#5b6b7a', 'COSCO'], [/SINOKOR|\bSNL\b/i, '#a52a32', 'Sinokor'], [/\bHMM\b|HYUNDAI/i, '#27507a', 'HMM'],
+  [/YANG MING|\bYM \w/i, '#6d7f8c', 'Yang Ming'], [/WAN HAI/i, '#2c6fae', 'Wan Hai'], [/KMTC/i, '#b5452c', 'KMTC'], [/\bPIL\b|PACIFIC INTERNATIONAL|KOTA \w/i, '#8f2f2a', 'PIL'], [/\bZIM\b/i, '#3b4a5a', 'ZIM'],
 ]
 /** For other lines, so that different ships still look different. */
 const OTHERS = ['#7a3b8f', '#2f7f86', '#a8752a', '#3f5fa8', '#7d3546', '#4f7a35']
@@ -23,6 +23,9 @@ export function shipSize(job: Job): ShipSize {
   if (days >= 0 && days <= 5) return 'feeder'
   return days >= 18 ? 'large' : 'standard'
 }
+
+/** A shipping line's usual name, however a document writes it. */
+export const lineName = (text: string) => LINES.find(([line]) => line.test(text))?.[2]
 
 /** The same vessel always gets the same colour. */
 export function shipLook(job: Job): ShipLook | undefined {

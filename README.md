@@ -7,6 +7,7 @@ Tracks freight forwarding jobs from quotation to billing. Built with Vue 3, Pini
 - Upload a shipping line or haulier invoice (PDF) to fill in the costing sheet
 - Enter scanned invoices by hand, against the same charge codes
 - See imports and exports on a 3D globe, with the progress of each one beside it
+- See revenue, cost, profit and margin per month, customer, carrier and lane, what is ready to bill, and which suppliers to pay
 - Follow the export and import steps, the document checklist and the profit of each job
 
 PDFs are read in the browser, and kept in the file storage once they are saved to a job. Supported so far: Sinokor bookings and invoices,
@@ -31,6 +32,7 @@ Needs Node.js 22 or later.
 
 - `src/lib/jobTypes.ts`: the job types, with their job sheet fields, steps and checklists
 - `src/lib/charges.ts`: the charge codes of each costing sheet
+- `src/lib/money.ts`: profit across jobs, and what is still to bill or pay
 - `src/lib/documents.ts`: reads bookings and invoices, and matches charges to codes. Add other carriers here.
 - `src/lib/shippingDocs.ts`: reads BLs, arrival notices, trade documents and Form E, and matches them to jobs
 - `src/lib/ports.ts`: the ports and airports the globe knows. Add missing ones here.

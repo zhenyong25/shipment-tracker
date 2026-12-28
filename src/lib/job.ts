@@ -4,7 +4,7 @@ import type { ShippingDocType } from './shippingDocs'
 import { isImport, JOB_TYPES, type InvoiceKind, type JobType } from './jobTypes'
 
 export interface Container { no: string; seal?: string; delivery: string; advise: string; place: string }
-export interface ChargeEntry { cost?: number; amount?: number; costUsd?: number; amountUsd?: number }
+export interface ChargeEntry { /** Expected cost in MYR. It counts until the real cost is in. */ planned?: number; cost?: number; amount?: number; costUsd?: number; amountUsd?: number }
 
 export interface InvoiceLine {
   name: string
@@ -24,6 +24,8 @@ export interface SupplierInvoice {
   date: string
   /** The customer settles this one with the supplier, so it is not a cost of this job. */
   paidByCustomer?: boolean
+  /** When we paid it. Missing while it is still to pay. */
+  paidOn?: string
   /** Empty when the invoice was typed in. */
   fileName: string
   lines: InvoiceLine[]
@@ -125,18 +127,40 @@ export const ourInvoices = (j: Job) => j.invoices.filter((i) => !i.paidByCustome
 export const invoiceLinesFor = (j: Job, chargeId: string) =>
   ourInvoices(j).flatMap((inv) => inv.lines.filter((l) => l.chargeId === chargeId).map((line) => ({ ...line, invoiceNo: inv.invoiceNo })))
 
-export interface Totals { cost: number; amount: number; costUsd: number; amountUsd: number; profit: number | null }
+export interface Totals {
+  /** The MYR and USD columns, each on its own. `cost` includes `estimated`. */
+  cost: number; amount: number; costUsd: number; amountUsd: number
+  /** The part of the cost that is only planned so far. */
+  estimated: number
+  /** Everything in MYR at the job's own rate, or null while there are USD entries but no rate. */
+  selling: number | null; totalCost: number | null; profit: number | null
+}
 
-/** Profit is in MYR, or null while there are USD entries but no exchange rate. */
+const hasRealCost = (j: Job, chargeId: string) =>
+  j.charges[chargeId]?.cost !== undefined || j.charges[chargeId]?.costUsd !== undefined || invoiceLinesFor(j, chargeId).length > 0
+
 export function totals(j: Job): Totals {
-  const entries = CHARGES[j.type].map((c) => j.charges[c.id] ?? {})
-  const cost = sum([...entries.map((e) => e.cost ?? 0), ...ourInvoices(j).map(invoiceTotal)])
-  const amount = sum(entries.map((e) => e.amount ?? 0))
-  const costUsd = sum(entries.map((e) => e.costUsd ?? 0))
-  const amountUsd = sum(entries.map((e) => e.amountUsd ?? 0))
-  const hasUsd = costUsd !== 0 || amountUsd !== 0
-  const profit = hasUsd && !j.fxRate ? null : round2(amount - cost + (amountUsd - costUsd) * (j.fxRate ?? 0))
-  return { cost, amount, costUsd, amountUsd, profit }
+  const rows = CHARGES[j.type].map((c) => ({ id: c.id, ...(j.charges[c.id] ?? {}) as ChargeEntry }))
+  const estimated = sum(rows.map((e) => (e.planned && !hasRealCost(j, e.id) ? e.planned : 0)))
+  const cost = sum([estimated, ...rows.map((e) => e.cost ?? 0), ...ourInvoices(j).map(invoiceTotal)])
+  const amount = sum(rows.map((e) => e.amount ?? 0))
+  const costUsd = sum(rows.map((e) => e.costUsd ?? 0))
+  const amountUsd = sum(rows.map((e) => e.amountUsd ?? 0))
+  const inMyr = (myr: number, usd: number) => ((costUsd || amountUsd) && !j.fxRate ? null : round2(myr + usd * (j.fxRate ?? 0)))
+  const [selling, totalCost] = [inMyr(amount, amountUsd), inMyr(cost, costUsd)]
+  return { cost, amount, costUsd, amountUsd, estimated, selling, totalCost, profit: selling === null || totalCost === null ? null : round2(selling - totalCost) }
+}
+
+export interface OverPlan { chargeId: string; label: string; planned: number; actual: number; over: number }
+/** Charges that cost more than planned, once their supplier invoice is in. */
+export function overPlan(j: Job): OverPlan[] {
+  return CHARGES[j.type].flatMap((c) => {
+    const { planned, cost = 0, costUsd = 0 } = j.charges[c.id] ?? {}
+    const lines = invoiceLinesFor(j, c.id)
+    if (planned === undefined || !lines.length || (costUsd && !j.fxRate)) return []
+    const actual = round2(sum(lines.map((l) => l.myr)) + cost + costUsd * (j.fxRate ?? 0))
+    return actual - planned > 0.004 ? [{ chargeId: c.id, label: c.label, planned, actual, over: round2(actual - planned) }] : []
+  })
 }
 
 export const money = (n: number) => n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })

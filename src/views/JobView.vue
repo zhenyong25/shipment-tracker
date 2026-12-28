@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import NotFoundView from './NotFoundView.vue'
 import CostingSheet from '../components/CostingSheet.vue'
 import FieldGroups from '../components/FieldGroups.vue'
+import MoneyStrip from '../components/MoneyStrip.vue'
 import JobDocuments from '../components/JobDocuments.vue'
 import { customer, documentDate, dueLabel, formatDate, nextStep, progressLabel, toDateString, type Job } from '../lib/job'
 import { isImport, JOB_TYPES } from '../lib/jobTypes'
@@ -70,6 +71,8 @@ async function remove() {
         <button type="button" class="btn danger" @click="remove"><Trash2 />Delete</button>
       </div>
     </div>
+
+    <MoneyStrip :job="job" />
 
     <ol v-if="def.steps.length" class="steps" :style="{ '--count': def.steps.length }">
       <li v-for="s in def.steps" :key="s.id" :class="{ next: s.id === nextStep(job)?.id }">
