@@ -1,3 +1,4 @@
+import { lineCbm, UNITS, type CargoLine, type PerUnit } from './cargo'
 import { CHARGES } from './charges'
 import { explain } from './database'
 import { FILE_KINDS, type StoredFile } from './files'
@@ -13,6 +14,8 @@ export interface HistoryEntry {
   about: 'job' | 'company' | 'staff'; action: 'created' | 'changed' | 'deleted'
   job_id: string | null; job_no: string | null; job_type: JobType | null; changes: Difference[]
 }
+/** The amounts of a charge, without its price per unit. */
+type Amounts = Omit<ChargeEntry, 'per'>
 export type Mark = 'add' | 'edit' | 'delete' | 'upload' | 'done' | 'share'
 /** One line of the history in words, for example "ETA POD" with "1 Jan 2030 → 3 Jan 2030". */
 export interface Line { mark: Mark; text: string; detail?: string }
@@ -36,8 +39,8 @@ const NAMES: Record<string, string> = {
   jobNo: 'Job number', type: 'Kind of job', fxRate: 'USD rate', freeDays: 'Free days', dischargedOn: 'Discharged on', bookingFile: 'Booking file', bookingDate: 'Booking date',
   name: 'Name', details: 'Address and contact', payment: 'Payment details',
 }
-const PRICES: Record<keyof ChargeEntry, string> = { planned: 'planned cost', cost: 'cost', amount: 'selling price', costUsd: 'cost in USD', amountUsd: 'selling price in USD' }
-const CONTAINER: Record<string, string> = { seal: 'seal', delivery: 'delivery', advise: 'advise', place: 'place', returned: 'returned empty' }
+const PRICES: Record<keyof Amounts, string> = { planned: 'planned cost', cost: 'cost', amount: 'selling price', costUsd: 'cost in USD', amountUsd: 'selling price in USD' }
+const CONTAINER: Record<string, string> = { seal: 'seal', size: 'size', delivery: 'delivery', advise: 'advise', place: 'place', returned: 'returned empty' }
 
 function show(value: unknown): string {
   if (value === undefined || value === null || value === '') return 'empty'
@@ -54,6 +57,12 @@ function pairs<T>(from: unknown, to: unknown, id: (x: T) => string) {
   const both = gone.flatMap((a) => { const b = added.find((x) => id(x) === id(a)); return b ? [[a, b] as const] : [] })
   return { gone: gone.filter((a) => !both.some(([x]) => x === a)), added: added.filter((b) => !both.some(([, x]) => x === b)), both }
 }
+const perText = (v: unknown) => {
+  if (!v) return 'none'
+  const { unit, plan, sell, usd } = v as PerUnit
+  return [plan !== undefined && `cost RM ${money(plan)}`, sell !== undefined && `price ${usd ? 'USD' : 'RM'} ${money(sell)}`].filter(Boolean).join(', ') + ` per ${UNITS[unit]?.short ?? unit}`
+}
+const cargoText = (l: CargoLine) => [l.packages && `${l.packages} ${(l.packing ?? 'packages').toLowerCase()}`, l.description, l.weight && `${show(l.weight)} kg`, lineCbm(l) && `${show(lineCbm(l))} CBM`].filter(Boolean).join(', ') || 'empty row'
 const fileText = (f: StoredFile) => [FILE_KINDS[f.kind]?.label ?? 'PDF', f.refNo].filter(Boolean).join(' ')
 
 function words({ path: [group = '', key = ''], from, to }: Difference, type: JobType): Line[] {
@@ -67,7 +76,7 @@ function words({ path: [group = '', key = ''], from, to }: Difference, type: Job
     case 'charges': {
       const label = CHARGES[type].find((c) => c.id === key)?.label ?? key
       const [a, b] = [(from ?? {}) as ChargeEntry, (to ?? {}) as ChargeEntry]
-      return (Object.keys(PRICES) as (keyof ChargeEntry)[]).filter((k) => a[k] !== b[k]).map((k) => edit(`${label}, ${PRICES[k]}`, a[k], b[k], (v) => (typeof v === 'number' ? money(v) : show(v))))
+      return [...(Object.keys(PRICES) as (keyof Amounts)[]).filter((k) => a[k] !== b[k]).map((k) => edit(`${label}, ${PRICES[k]}`, a[k], b[k], (v) => (typeof v === 'number' ? money(v) : show(v)))), ...(JSON.stringify(a.per) === JSON.stringify(b.per) ? [] : [edit(`${label}, price per unit`, a.per, b.per, perText)])]
     }
     case 'files': {
       const { gone, added, both } = pairs<StoredFile>(from, to, (f) => f.id)
@@ -93,6 +102,13 @@ function words({ path: [group = '', key = ''], from, to }: Difference, type: Job
         ...added.map((c): Line => ({ mark: 'add', text: `Added container ${c.no || 'without a number'}` })),
         ...gone.map((c): Line => ({ mark: 'delete', text: `Removed container ${c.no || 'without a number'}` })),
         ...both.flatMap(([a, b]) => Object.entries(CONTAINER).filter(([k]) => (a[k as keyof Container] || '') !== (b[k as keyof Container] || '')).map(([k, name]) => edit(`Container ${b.no}, ${name}`, a[k as keyof Container] || undefined, b[k as keyof Container]))),
+      ]
+    }
+    case 'cargo': {
+      const { gone, added, both } = pairs<CargoLine>(from, to, (l) => l.id)
+      return [
+        ...added.map((l): Line => ({ mark: 'add', text: 'Added cargo', detail: cargoText(l) })), ...gone.map((l): Line => ({ mark: 'delete', text: 'Removed cargo', detail: cargoText(l) })),
+        ...both.filter(([a, b]) => JSON.stringify(a) !== JSON.stringify(b)).map(([a, b]) => edit('Cargo', a, b, (v) => cargoText(v as CargoLine))),
       ]
     }
     case 'received': {

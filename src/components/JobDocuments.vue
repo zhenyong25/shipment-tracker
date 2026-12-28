@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { CloudUpload, Container as ContainerIcon, FileCheck2, FileText, FolderOpen, ListChecks, Plus, Trash2 } from '@lucide/vue'
 import { computed } from 'vue'
+import { CONTAINER_SIZES } from '../lib/cargo'
 import FreeBadge from './FreeBadge.vue'
 import { freeFrom, freeTimes, hasFreeTime } from '../lib/freeTime'
 import FileList from './FileList.vue'
@@ -15,7 +16,7 @@ const withoutFile = computed(() => (props.job.received ?? []).filter((d) => !pro
 const def = computed(() => JOB_TYPES[props.job.type])
 
 const free = computed(() => freeTimes(props.job))
-const keys = ['no', 'seal', 'delivery', 'advise', 'place'] as const
+const keys = ['no', 'seal', 'size', 'delivery', 'advise', 'place'] as const
 function setFreeDays(e: Event) {
   const { value } = e.target as HTMLInputElement
   props.save((job) => {
@@ -85,11 +86,12 @@ const removeContainer = (i: number) => changeContainer(i, (containers, at) => co
     </template>
     <div v-if="job.containers.length" class="scroll">
       <table class="costing">
-        <thead><tr><th>Container no</th><th>Seal no</th><th>Delivery</th><th>C/advise</th><th>{{ def.containerPlace }}</th><template v-if="hasFreeTime(job)"><th>Empty returned</th><th>Free time</th></template><th></th></tr></thead>
+        <thead><tr><th>Container no</th><th>Seal no</th><th>Size</th><th>Delivery</th><th>C/advise</th><th>{{ def.containerPlace }}</th><template v-if="hasFreeTime(job)"><th>Empty returned</th><th>Free time</th></template><th></th></tr></thead>
         <tbody>
           <tr v-for="(c, i) in job.containers" :key="i">
             <td v-for="key in keys" :key="key">
-              <input v-saved-value="c[key]" :aria-label="`Container ${i + 1} ${key}`" @change="setContainer(i, key, $event)" />
+              <select v-if="key === 'size'" v-saved-value="c.size" :aria-label="`Container ${i + 1} size`" @change="setContainer(i, 'size', $event)"><option value="">Not set</option><option v-for="s in CONTAINER_SIZES" :key="s">{{ s }}</option></select>
+              <input v-else v-saved-value="c[key]" :aria-label="`Container ${i + 1} ${key}`" @change="setContainer(i, key, $event)" />
             </td>
             <template v-if="hasFreeTime(job)"><td><input type="date" v-saved-value="c.returned" :aria-label="`Container ${c.no || i + 1} empty returned`" @change="setContainer(i, 'returned', $event)" /></td>
               <td><FreeBadge v-if="free[i]" :time="free[i]!" /></td></template>
