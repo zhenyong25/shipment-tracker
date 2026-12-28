@@ -12,12 +12,15 @@ import nightUrl from '../assets/earth/night.webp'
 import reliefUrl from '../assets/earth/relief.webp'
 import { seaRoute, type Point } from './seaRoute'
 import type { Place } from './ports'
+import type { ShipLook, ShipSize } from './ships'
 import type { Direction } from './voyage'
 
-export interface GlobeVoyage { id: string; label: string; from: Place; to: Place; fraction: number; direction: Direction; air: boolean }
+export interface GlobeVoyage { id: string; label: string; from: Place; to: Place; fraction: number; direction: Direction; air: boolean; ship?: ShipLook }
 /** Pixels at each side that panels cover. The globe is centred in what is left. */
 export interface Inset { top: number; right: number; bottom: number; left: number }
-interface Drawn { voyage: GlobeVoyage; path: THREE.Vector3[]; lengths: number[]; group: THREE.Group; craft: THREE.Mesh; target: THREE.Mesh; shown: number }
+interface Drawn { voyage: GlobeVoyage; path: THREE.Vector3[]; lengths: number[]; group: THREE.Group; craft: THREE.Mesh; target: THREE.Mesh; shown: number;
+  /** Where it is, and its place in the row when several are at the same spot. */
+  at: THREE.Vector3; slot: number }
 
 const COLOR: Record<Direction, string> = { import: '#46d3c2', export: '#ffab5e' }
 const FOV = 35
@@ -27,6 +30,8 @@ const IDLE_FRAME_MS = 33
 /** On a tour, how far craft get in a second, in globe radii. Planes are quicker. */
 const TOUR_SPEED = { ship: 0.045, plane: 0.09 }
 const TAIL = 0.16
+/** Craft closer than this, in globe radii, count as being in one place. */
+const SAME_SPOT = 0.03
 const MOVE_MS = 1400
 
 const RAD = Math.PI / 180
@@ -162,18 +167,50 @@ function outline(points: [number, number][], height: number, y: number) {
   const shape = new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, z)))
   return new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, y, 0)
 }
-/** A container ship, about 1 long. The bow points to +x and up is +y. */
-function shipModel(color: string): THREE.BufferGeometry {
-  const hull: [number, number][] = [[-0.5, -0.11], [0.3, -0.11], [0.42, -0.07], [0.52, 0], [0.42, 0.07], [0.3, 0.11], [-0.5, 0.11]]
-  const parts: [THREE.BufferGeometry, string][] = [[outline(hull, 0.05, 0), '#8c2f2a'], [outline(hull, 0.07, 0.05), '#e9f0f2']]
-  const paint = [color, '#f4f7f8', color, '#5e8fa3']
-  for (let bay = 0; bay < 5; bay++) {
-    for (const [i, z] of [-0.066, 0, 0.066].entries()) {
-      const height = 0.06 * (1 + ((bay * 2 + i) % 3 ? 1 : 0) + (bay > 0 && bay < 4 ? 1 : 0))
-      parts.push([box(0.115, height, 0.06, 0.27 - bay * 0.125, 0.12 + height / 2, z), paint[(bay + i) % 4]!])
-    }
+/** Container ships of three sizes. The bow points to +x and up is +y. `color` is import or export, and the hull is the line's. */
+const SHIPS: Record<ShipSize, { long: number; wide: number; bays: number; tiers: number; rows: number }> = {
+  feeder: { long: 0.8, wide: 0.17, bays: 3, tiers: 1, rows: 2 },
+  standard: { long: 1.02, wide: 0.22, bays: 5, tiers: 3, rows: 3 },
+  large: { long: 1.36, wide: 0.28, bays: 8, tiers: 4, rows: 4 },
+}
+function shipModel(color: string, { size, hull: paint }: ShipLook): THREE.BufferGeometry {
+  const { long, wide, bays, tiers, rows } = SHIPS[size]
+  const [stern, bow, side] = [-long / 2, long / 2, wide / 2]
+  const hull: [number, number][] = [[stern, -side], [bow - 0.22, -side], [bow - 0.09, -side * 0.62], [bow, 0], [bow - 0.09, side * 0.62], [bow - 0.22, side], [stern, side]]
+  const parts: [THREE.BufferGeometry, string][] = [[outline(hull, 0.035, 0), '#7c2622'], [outline(hull, 0.085, 0.035), paint], [outline(hull, 0.008, 0.12), '#dfe7ea']]
+  const boxes = [color, '#f4f7f8', paint, '#5e8fa3', '#c9803f', color, '#8fa3ad']
+  const deck = 0.128
+  const house = (x: number, height: number) => {
+    parts.push([box(0.075, height, wide * 0.86, x, deck + height / 2), '#ffffff'], [box(0.02, 0.035, wide * 0.92, x + 0.032, deck + height - 0.03), '#173a4a'])
   }
-  parts.push([box(0.09, 0.27, 0.19, -0.385, 0.255), '#ffffff'], [box(0.02, 0.04, 0.17, -0.338, 0.345), '#173a4a'], [box(0.05, 0.1, 0.06, -0.455, 0.2), color])
+  const funnel = (x: number, height: number) => parts.push([box(0.05, height, 0.055, x, deck + height / 2), color])
+  // A large ship has its bridge well forward, and the funnel on its own towards the stern.
+  const bridgeAt = size === 'large' ? 5 : -1
+  const tall = 0.055 * tiers + 0.09
+  let x = stern + 0.05
+  if (size === 'large') funnel(x + 0.02, tall * 0.85)
+  else {
+    house(x + 0.05, tall)
+    funnel(x - 0.01, tall * 0.8)
+  }
+  x += size === 'large' ? 0.06 : 0.1
+  const step = (bow - 0.17 - x - (bridgeAt > 0 ? 0.1 : 0)) / bays
+  const gap = (wide * 0.9) / rows
+  for (let bay = 0; bay < bays; bay++) {
+    if (bay === bridgeAt) {
+      house(x + 0.05, tall + 0.03)
+      x += 0.1
+    }
+    for (let row = 0; row < rows; row++) {
+      const height = 0.055 * Math.max(1, tiers - ((bay * 2 + row) % 3 ? 0 : 1) - (bay === bays - 1 && tiers > 1 ? 1 : 0))
+      parts.push([box(step * 0.9, height, gap * 0.92, x + step / 2, deck + height / 2, (row - (rows - 1) / 2) * gap), boxes[(bay * 3 + row * 2) % boxes.length]!])
+    }
+    x += step
+  }
+  if (size === 'feeder') {
+    // Small ships carry their own cranes.
+    for (const at of [-0.1, 0.14]) parts.push([box(0.022, 0.2, 0.022, at, deck + 0.1, side * 0.8), '#e3b23c'], [box(0.17, 0.016, 0.016, at + 0.07, deck + 0.2, side * 0.8), '#e3b23c'])
+  }
   return model(parts)
 }
 function planeModel(color: string): THREE.BufferGeometry {
@@ -199,10 +236,8 @@ export class Globe {
   private observer: ResizeObserver
   private labels = { from: document.createElement('span'), to: document.createElement('span'), craft: document.createElement('span') }
   private calm = matchMedia('(prefers-reduced-motion: reduce)')
-  private shapes = {
-    import: { ship: shipModel(COLOR.import), plane: planeModel(COLOR.import) },
-    export: { ship: shipModel(COLOR.export), plane: planeModel(COLOR.export) },
-  }
+  /** One model for each kind of ship or plane in use. */
+  private shapes = new Map<string, THREE.BufferGeometry>()
   private paint = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
   private pressed = { x: 0, y: 0 }
   private earth = earthMaterial()
@@ -339,6 +374,13 @@ export class Globe {
     this.draw()
   }
 
+  private shape({ direction, air, ship = { size: 'standard', hull: '#8c2f2a' } }: GlobeVoyage): THREE.BufferGeometry {
+    const key = air ? `plane ${direction}` : `${direction} ${ship.size} ${ship.hull}`
+    const made = this.shapes.get(key) ?? (air ? planeModel(COLOR[direction]) : shipModel(COLOR[direction], ship))
+    this.shapes.set(key, made)
+    return made
+  }
+
   setVoyages(voyages: GlobeVoyage[]) {
     const keep = new Set(voyages.map((v) => v.id))
     for (const id of this.drawn.keys()) if (!keep.has(id)) this.erase(id)
@@ -349,16 +391,27 @@ export class Globe {
       const path = pathOf(voyage)
       const lengths = path.map(() => 0)
       for (let i = 1; i < path.length; i++) lengths[i] = lengths[i - 1]! + path[i]!.distanceTo(path[i - 1]!)
-      const craft = new THREE.Mesh(this.shapes[voyage.direction][voyage.air ? 'plane' : 'ship'], this.paint)
+      const craft = new THREE.Mesh(this.shape(voyage), this.paint)
       const target = new THREE.Mesh(new THREE.SphereGeometry(0.75, 8, 6), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }))
       const group = new THREE.Group()
       group.add(craft, target)
       this.scene.add(group)
-      this.drawn.set(voyage.id, { voyage, path, lengths, group, craft, target, shown: voyage.fraction })
+      this.drawn.set(voyage.id, { voyage, path, lengths, group, craft, target, shown: voyage.fraction, at: new THREE.Vector3(), slot: 0 })
     }
     for (const d of this.drawn.values()) this.place(d)
+    this.berth()
     this.markPorts()
     this.draw()
+  }
+  /** Craft at the same spot, such as one port, lie next to each other instead of inside each other. */
+  private berth() {
+    const spots: Drawn[][] = []
+    for (const d of this.drawn.values()) {
+      const spot = this.tour ? undefined : spots.find(([first]) => first!.at.distanceTo(d.at) < SAME_SPOT)
+      if (spot) spot.push(d)
+      else spots.push([d])
+    }
+    for (const spot of spots) spot.forEach((d, i) => (d.slot = i - (spot.length - 1) / 2))
   }
   /** A small light at every port in use. */
   private markPorts() {
@@ -431,9 +484,9 @@ export class Globe {
     const forward = b.clone().sub(a)
     forward.addScaledVector(up, -forward.dot(up)).normalize()
     if (forward.lengthSq() > 0.5) d.craft.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(forward, up, forward.clone().cross(up)))
+    d.at.copy(here)
     d.craft.position.copy(here)
     d.target.position.copy(here)
-
     return { here, i }
   }
 
@@ -515,6 +568,10 @@ export class Globe {
       const scale = size * (x.voyage.id === this.selected ? 1.25 : 1) * ends
       x.craft.scale.setScalar(scale)
       x.target.scale.setScalar(scale)
+      // The row is as wide as the craft are now, so it stays a row at any zoom. A selected one lies on its route.
+      const aside = x.slot && x.voyage.id !== this.selected ? x.slot * size * 0.5 : 0
+      const row = new THREE.Vector3(0, 1, 0).cross(x.at).normalize()
+      for (const part of [x.craft, x.target]) part.position.copy(x.at).addScaledVector(row, aside).setLength(x.at.length())
     }
     this.renderer.render(this.scene, this.camera)
     this.write()
@@ -579,7 +636,7 @@ export class Globe {
       ;(x.material as THREE.Material).dispose()
     })
     for (const { value } of Object.values(this.earth.uniforms)) if (value instanceof THREE.Texture) value.dispose()
-    for (const s of Object.values(this.shapes)) for (const g of Object.values(s)) g.dispose()
+    for (const g of this.shapes.values()) g.dispose()
     this.paint.dispose()
     this.dot.dispose()
     this.renderer.dispose()

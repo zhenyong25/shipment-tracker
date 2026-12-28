@@ -8,6 +8,7 @@ import { isShared } from '../config'
 import type { GlobeVoyage, Inset } from '../lib/globe'
 import { WARNING_DAYS } from '../lib/job'
 import { loadJobs } from '../lib/storage'
+import { shipLook } from '../lib/ships'
 import { byUrgency, hasStatus, isOnMap, tripOf, type Status } from '../lib/trips'
 import { direction, hasVoyage, isAir, type Direction } from '../lib/voyage'
 import { useJobStore } from '../stores/jobs'
@@ -24,7 +25,12 @@ const show = computed(() => (['import', 'export'].includes(String(route.query.sh
 const status = computed(() => (['moving', 'attention', 'waiting'].includes(String(route.query.status)) ? (route.query.status as Status) : undefined))
 const choose = (query: { show?: Direction; status?: Status }) => router.replace({ query: { ...route.query, ...query } })
 
-const trips = computed(() => store.jobs.filter((j) => !j.completed && hasVoyage(j)).map(tripOf).sort(byUrgency))
+/** Moves on every few minutes, so that ships keep sailing on a screen that stays open. */
+const now = ref(new Date())
+const clock = window.setInterval(() => (now.value = new Date()), 5 * 60_000)
+onBeforeUnmount(() => clearInterval(clock))
+
+const trips = computed(() => store.jobs.filter((j) => !j.completed && hasVoyage(j)).map((j) => tripOf(j, now.value)).sort(byUrgency))
 const inDirection = computed(() => trips.value.filter((x) => !show.value || direction(x.job) === show.value))
 const shown = computed(() => inDirection.value.filter((x) => hasStatus(x, status.value)))
 const count = (d?: Direction) => trips.value.filter((x) => !d || direction(x.job) === d).length
@@ -32,7 +38,7 @@ const onlyHere = isShared ? loadJobs().filter((j) => !j.jobNo.startsWith('SAMPLE
 
 const voyages = computed<GlobeVoyage[]>(() =>
   shown.value.filter(isOnMap).map(({ job, trip, from, to }) => ({
-    id: job.id, label: `${job.jobNo}: ${from!.name} to ${to!.name}`, from: from!, to: to!, fraction: trip.fraction, direction: direction(job), air: isAir(job),
+    id: job.id, label: [job.fields.vessel || job.jobNo, trip.text].join(' · '), ship: shipLook(job), from: from!, to: to!, fraction: trip.fraction, direction: direction(job), air: isAir(job),
   })),
 )
 const selected = ref<string | null>(null)
