@@ -1,34 +1,47 @@
 <script setup lang="ts">
+import { CircleUser, CloudUpload, Globe2, LayoutList, LoaderCircle, Plus, TriangleAlert, X } from '@lucide/vue'
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+import BrandMark from './components/BrandMark.vue'
+import ConfirmDialog from './components/ConfirmDialog.vue'
 import SharedGate from './components/SharedGate.vue'
 import { isShared } from './config'
 import { useJobStore } from './stores/jobs'
+import { useSessionStore } from './stores/session'
 
 const store = useJobStore()
+const route = useRoute()
+const session = isShared ? useSessionStore() : undefined
+const inside = computed(() => !session || (!!session.userId && store.loaded))
+const signedOut = computed(() => !!session && session.ready && !session.userId)
+/** Pages where the globe fills the screen, with everything else on top of it. */
+const immersive = computed(() => signedOut.value || (inside.value && !!route.meta.immersive))
 </script>
 
 <template>
-  <header class="topbar">
-    <div class="wrap topbar-in">
-      <RouterLink to="/" class="brand">Shipment Tracker</RouterLink>
-      <template v-if="!isShared || store.loaded">
+  <header v-if="!signedOut" class="topbar" :class="{ over: immersive }">
+    <div class="topbar-in" :class="{ wrap: !immersive }">
+      <RouterLink to="/" class="brand-link"><BrandMark /></RouterLink>
+      <template v-if="inside">
         <nav aria-label="Main">
-          <RouterLink to="/">Dashboard</RouterLink>
-          <RouterLink to="/jobs">Jobs</RouterLink>
-          <RouterLink to="/jobs/new">New job</RouterLink>
-          <RouterLink v-if="isShared" to="/account">Account</RouterLink>
+          <RouterLink to="/"><Globe2 />Globe</RouterLink>
+          <RouterLink to="/jobs"><LayoutList />Jobs</RouterLink>
+          <RouterLink to="/jobs/new"><Plus />New job</RouterLink>
+          <RouterLink v-if="isShared" to="/account"><CircleUser />Account</RouterLink>
         </nav>
-        <span v-if="store.pending.length" class="muted" role="status">Saving…</span>
-        <RouterLink to="/upload" class="btn primary">Upload document</RouterLink>
+        <span v-if="store.pending.length" class="saving" role="status"><LoaderCircle class="spin" />Saving…</span>
+        <RouterLink to="/upload" class="btn primary"><CloudUpload /><span>Upload<span class="long"> document</span></span></RouterLink>
       </template>
     </div>
   </header>
-  <main class="wrap">
+  <main :class="immersive ? 'immersive' : 'wrap'">
     <component :is="isShared ? SharedGate : 'div'">
       <!-- The key resets a page's form when only the id in the address changes. -->
-      <RouterView v-slot="{ Component, route }">
-        <component :is="Component" :key="route.path" />
+      <RouterView v-slot="{ Component, route: shown }">
+        <component :is="Component" :key="shown.path" />
       </RouterView>
     </component>
   </main>
-  <div v-if="store.problem" class="toast" role="alert"><span>{{ store.problem }}</span><button type="button" class="btn" @click="store.problem = ''">Close</button></div>
+  <div v-if="store.problem" class="toast" role="alert"><TriangleAlert /><span>{{ store.problem }}</span><button type="button" class="icon-btn" aria-label="Close" @click="store.problem = ''"><X /></button></div>
+  <ConfirmDialog />
 </template>

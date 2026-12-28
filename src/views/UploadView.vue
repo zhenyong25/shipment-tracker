@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Check, ClipboardList, CloudUpload, Coins, FileText, LoaderCircle, Save, SkipForward } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { CHARGES } from '../lib/charges'
@@ -154,19 +155,20 @@ async function apply() {
   <p class="muted">Bookings, BLs, arrival notices, packing lists, commercial invoices and Form E fill in the job sheet. Shipping line and haulier invoices fill in the costing sheet. You check everything before it's saved.</p>
 
   <label class="drop" :class="{ over: dragging }" @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="drop">
+    <span class="tile big"><component :is="busy ? LoaderCircle : CloudUpload" :class="{ spin: busy }" /></span>
     <strong>{{ busy ? 'Reading…' : 'Choose PDFs or drop them here' }}</strong>
     <span>You can add all the documents for a shipment at once. They're read on this device and aren't sent anywhere.</span>
-    <input type="file" accept="application/pdf,.pdf" multiple :disabled="busy || saving" @change="choose" />
+    <input type="file" accept="application/pdf,.pdf" multiple class="file" :disabled="busy || saving" @change="choose" />
     <span>Layouts it knows so far: Sinokor booking and invoice, CMA CGM / CNC waybill, arrival notice and invoice, Superb Logistics invoice, JinkoSolar invoice and packing list, and Chinese Form E.</span>
   </label>
   <p v-for="f in failed" :key="f" class="error gap" role="alert">{{ f }}</p>
-  <ul v-if="saved.length" class="saved" role="status"><li v-for="t in saved" :key="t">✓ {{ t }}</li></ul>
+  <ul v-if="saved.length" class="saved" role="status"><li v-for="t in saved" :key="t"><Check /> {{ t }}</li></ul>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
 
   <form v-if="doc" :inert="saving" @submit.prevent="apply">
     <section>
       <p v-if="queue.length > 1" class="muted">Document {{ current + 1 }} of {{ queue.length }}</p>
-      <h2>{{ title }}</h2>
+      <h2><FileText />{{ title }}</h2>
       <p class="muted">{{ fileName }}<template v-if="doc.kind === 'invoice'"> · {{ doc.supplier }} · {{ formatDate(doc.date) }} · for BL {{ blNo || 'not found' }}</template></p>
 
       <p v-if="duplicateOf" class="error" role="alert">This invoice is already in job {{ duplicateOf.jobNo }}, so it can't be added again.</p>
@@ -200,7 +202,7 @@ async function apply() {
     </section>
 
     <section v-if="doc.kind === 'invoice'">
-      <h2>Costs for the costing sheet</h2>
+      <h2><Coins />Costs for the costing sheet</h2>
       <p v-if="!doc.totalMatches" class="error">The lines add up to RM {{ money(sum(doc.lines.map((l) => l.myr))) }}, but the invoice says {{ doc.statedTotal === null ? 'nothing the app could read' : `RM ${money(doc.statedTotal)}` }}. Check it against the PDF.</p>
       <div class="scroll">
         <table class="costing">
@@ -226,7 +228,7 @@ async function apply() {
     </section>
 
     <section>
-      <h2>{{ doc.kind === 'invoice' ? 'Shipment on this invoice' : 'Details for the job sheet' }}</h2>
+      <h2><ClipboardList />{{ doc.kind === 'invoice' ? 'Shipment on this invoice' : 'Details for the job sheet' }}</h2>
       <dl class="facts">
         <div v-for="(value, id) in doc.fields" :key="id">
           <dt>{{ fieldLabel(type, String(id)) }}</dt>
@@ -238,8 +240,8 @@ async function apply() {
       <div v-if="doc.kind === 'booking'" class="notice warn after"><strong>Not on this booking, to fill in yourself:</strong> {{ doc.missing.join(', ') }}.</div>
     </section>
     <div class="row after">
-      <button class="btn primary" :disabled="saving || !!duplicateOf">{{ saving ? 'Saving…' : target === 'new' ? 'Create job' : `Save to ${targetJob?.jobNo}` }}</button>
-      <button v-if="current + 1 < queue.length" type="button" class="btn" :disabled="saving" @click="show(current + 1)">Skip this one</button>
+      <button class="btn primary" :disabled="saving || !!duplicateOf"><Save />{{ saving ? 'Saving…' : target === 'new' ? 'Create job' : `Save to ${targetJob?.jobNo}` }}</button>
+      <button v-if="current + 1 < queue.length" type="button" class="btn" :disabled="saving" @click="show(current + 1)"><SkipForward />Skip this one</button>
       <button type="button" class="btn" :disabled="saving" @click="queue = []">Cancel</button>
     </div>
   </form>

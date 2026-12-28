@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { Coins, ListFilter, Pencil, ReceiptText, Trash2, TrendingDown, TrendingUp, Upload, Wallet } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { CHARGES, type ChargeRow } from '../lib/charges'
+import { ask } from '../lib/confirm'
 import InvoiceForm from './InvoiceForm.vue'
 import { formatDate, invoiceKind, invoiceLinesFor, invoiceTotal, money, sum, totals, type ChargeEntry, type Job } from '../lib/job'
 import { INVOICE_KINDS, JOB_TYPES } from '../lib/jobTypes'
@@ -36,10 +38,8 @@ function setRate(e: Event) {
   const value = parse(e)
   props.save((job) => (job.fxRate = value))
 }
-function confirmRemove(no: string) {
-  if (confirm(`Remove invoice ${no} and its costs from this job?`)) {
-    props.save((job) => removeInvoice(job, no))
-  }
+async function confirmRemove(no: string) {
+  if (await ask(`Remove invoice ${no}?`, 'Its costs are taken off this job too.', 'Remove invoice')) props.save((job) => removeInvoice(job, no))
 }
 const columns = computed(() =>
   usd.value
@@ -49,10 +49,10 @@ const columns = computed(() =>
 </script>
 
 <template>
-  <dl class="facts">
-    <div><dt>Total cost</dt><dd>RM {{ money(total.cost) }}<template v-if="total.costUsd"> + USD {{ money(total.costUsd) }}</template></dd></div>
-    <div><dt>Total to bill</dt><dd>RM {{ money(total.amount) }}<template v-if="total.amountUsd"> + USD {{ money(total.amountUsd) }}</template></dd></div>
-    <div><dt>Profit</dt>
+  <dl class="facts cards">
+    <div><dt><Wallet />Total cost</dt><dd>RM {{ money(total.cost) }}<template v-if="total.costUsd"> + USD {{ money(total.costUsd) }}</template></dd></div>
+    <div><dt><Coins />Total to bill</dt><dd>RM {{ money(total.amount) }}<template v-if="total.amountUsd"> + USD {{ money(total.amountUsd) }}</template></dd></div>
+    <div><dt><component :is="(total.profit ?? 0) < 0 ? TrendingDown : TrendingUp" />Profit</dt>
       <dd v-if="total.profit === null">Enter the USD rate</dd>
       <dd v-else-if="total.amount === 0 && total.amountUsd === 0">Nothing billed yet</dd>
       <dd v-else :class="{ loss: total.profit < 0 }">RM {{ money(total.profit) }}</dd>
@@ -63,10 +63,10 @@ const columns = computed(() =>
 
   <section>
     <div class="head">
-      <h2>Supplier invoices</h2>
+      <h2><ReceiptText />Supplier invoices</h2>
       <div class="row">
-        <RouterLink to="/upload" class="btn">Upload PDF</RouterLink>
-        <button v-if="!adding" type="button" class="btn" @click="adding = true">Enter by hand</button>
+        <RouterLink to="/upload" class="btn"><Upload />Upload PDF</RouterLink>
+        <button v-if="!adding" type="button" class="btn" @click="adding = true"><Pencil />Enter by hand</button>
       </div>
     </div>
     <InvoiceForm v-if="adding" :job="job" @close="adding = false" />
@@ -75,7 +75,7 @@ const columns = computed(() =>
       <li v-for="inv in job.invoices" :key="inv.invoiceNo">
         <span><strong>{{ inv.invoiceNo }}</strong> · {{ formatDate(inv.date) }} · RM {{ money(invoiceTotal(inv)) }}<small>{{ INVOICE_KINDS[invoiceKind(inv)] }}<template v-if="inv.supplier">: {{ inv.supplier }}</template> · {{ inv.fileName || 'entered by hand' }}</small>
           <small v-if="inv.paidByCustomer"><strong>Paid by the customer, so not in your costs</strong></small></span>
-        <button type="button" class="btn" @click="confirmRemove(inv.invoiceNo)">Remove</button>
+        <button type="button" class="icon-btn danger" :aria-label="`Remove invoice ${inv.invoiceNo}`" title="Remove" @click="confirmRemove(inv.invoiceNo)"><Trash2 /></button>
       </li>
     </ul>
   </section>
@@ -83,10 +83,10 @@ const columns = computed(() =>
   <section>
     <div class="head">
       <div>
-        <h2>Charges</h2>
+        <h2><Coins />Charges</h2>
         <p class="muted">Cost is what you pay. Amount is what you bill the customer.</p>
       </div>
-      <button type="button" class="btn" @click="showAll = !showAll">{{ showAll ? 'Show used charges only' : `Show all ${rows.length} charges` }}</button>
+      <button type="button" class="btn" @click="showAll = !showAll"><ListFilter />{{ showAll ? 'Show used charges only' : `Show all ${rows.length} charges` }}</button>
     </div>
     <p v-if="!shown.length" class="muted">No charges entered yet.</p>
     <div v-else class="scroll">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Plus, Save, X } from '@lucide/vue'
 import { computed, reactive, ref } from 'vue'
 import { CHARGES } from '../lib/charges'
 import { suggestCharge } from '../lib/documents'
@@ -70,7 +71,7 @@ async function save() {
             <td class="num"><input v-model.number="l.amount" type="number" step="0.01" required :aria-label="`Amount ${i + 1}`" /></td>
             <td class="num"><input v-model.number="l.tax" type="number" step="0.01" :aria-label="`SST ${i + 1}`" /></td>
             <td class="num">{{ money(lineTotal(l)) }}</td>
-            <td><button v-if="lines.length > 1" type="button" class="btn" :aria-label="`Remove charge ${i + 1}`" @click="lines.splice(i, 1)">Remove</button></td>
+            <td><button v-if="lines.length > 1" type="button" class="icon-btn" title="Remove" :aria-label="`Remove charge ${i + 1}`" @click="lines.splice(i, 1)"><X /></button></td>
           </tr>
         </tbody>
         <tfoot><tr><th colspan="4">Total, check it against the invoice</th><th class="num">{{ money(total) }}</th><th></th></tr></tfoot>
@@ -78,8 +79,8 @@ async function save() {
     </div>
     <p v-if="error" class="error after" role="alert">{{ error }}</p>
     <div class="row after">
-      <button class="btn primary" :disabled="saving">{{ saving ? 'Saving…' : 'Save invoice' }}</button>
-      <button type="button" class="btn" @click="lines.push(blank())">Add charge</button>
+      <button class="btn primary" :disabled="saving"><Save />{{ saving ? 'Saving…' : 'Save invoice' }}</button>
+      <button type="button" class="btn" @click="lines.push(blank())"><Plus />Add charge</button>
       <button type="button" class="btn" @click="emit('close')">Cancel</button>
     </div>
   </form>

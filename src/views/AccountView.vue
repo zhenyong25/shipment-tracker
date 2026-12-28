@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { KeyRound, LogOut } from '@lucide/vue'
 import { ref } from 'vue'
 import { useJobStore } from '../stores/jobs'
 import { useSessionStore } from '../stores/session'
@@ -36,10 +37,10 @@ async function change() {
 <template>
   <div class="head">
     <div><h1>Account</h1><p class="muted">Signed in as {{ session.email }}</p></div>
-    <button type="button" class="btn" :disabled="store.pending.length > 0" @click="session.signOut()">Sign out</button>
+    <button type="button" class="btn" :disabled="store.pending.length > 0" @click="session.signOut()"><LogOut />Sign out</button>
   </div>
-  <form class="login" @submit.prevent="change">
-    <h2>Change password</h2>
+  <form class="login panel" @submit.prevent="change">
+    <h2><KeyRound />Change password</h2>
     <input type="hidden" autocomplete="username" :value="session.email" />
     <label>Current password <input v-model="current" type="password" autocomplete="current-password" required /></label>
     <label>New password, at least 10 characters <input v-model="password" type="password" autocomplete="new-password" minlength="10" required /></label>
