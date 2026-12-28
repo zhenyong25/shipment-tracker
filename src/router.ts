@@ -1,9 +1,11 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { isShared } from './config'
 import DashboardView from './views/DashboardView.vue'
 import JobListView from './views/JobListView.vue'
 import JobView from './views/JobView.vue'
 import NewJobView from './views/NewJobView.vue'
 import UploadView from './views/UploadView.vue'
+import AccountView from './views/AccountView.vue'
 import NotFoundView from './views/NotFoundView.vue'
 
 export const router = createRouter({
@@ -14,6 +16,7 @@ export const router = createRouter({
     { path: '/jobs/new', component: NewJobView, meta: { title: 'New job' } },
     { path: '/jobs/:id', component: JobView, props: true, meta: { title: 'Job' } },
     { path: '/upload', component: UploadView, meta: { title: 'Upload document' } },
+    ...(isShared ? [{ path: '/account', component: AccountView, meta: { title: 'Account' } }] : []),
     { path: '/:path(.*)*', component: NotFoundView, meta: { title: 'Page not found' } },
   ],
   scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? undefined : { top: 0 }),
