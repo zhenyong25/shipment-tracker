@@ -227,7 +227,7 @@ export function applyBooking(job: Job, fields: Record<string, string>, fileName:
 
 function addContainers(job: Job, numbers: string[]) {
   for (const no of numbers) {
-    if (!job.containers.some((c) => sameText(c.no, no))) job.containers.push({ no, delivery: '', advise: '', place: '' })
+    if (!job.containers.some((c) => sameText(c.no, no))) job.containers.push({ no, seal: '', delivery: '', advise: '', place: '' })
   }
 }
 

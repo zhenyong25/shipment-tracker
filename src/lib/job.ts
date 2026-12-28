@@ -2,7 +2,7 @@ import { CHARGES } from './charges'
 import type { ShippingDocType } from './shippingDocs'
 import { isImport, JOB_TYPES, type InvoiceKind, type JobType } from './jobTypes'
 
-export interface Container { no: string; delivery: string; advise: string; place: string }
+export interface Container { no: string; seal?: string; delivery: string; advise: string; place: string }
 export interface ChargeEntry { cost?: number; amount?: number; costUsd?: number; amountUsd?: number }
 
 export interface InvoiceLine {
@@ -93,7 +93,7 @@ export function dueLabel(j: Job, now = new Date()): '' | 'SI due' | 'K1 due' {
 
 export function matches(j: Job, query: string): boolean {
   const q = query.trim().toLowerCase()
-  return [j.jobNo, ...Object.values(j.fields), ...j.containers.map((c) => c.no), ...j.invoices.map((i) => i.invoiceNo)].some((v) =>
+  return [j.jobNo, ...Object.values(j.fields), ...j.containers.flatMap((c) => [c.no, c.seal ?? '']), ...j.invoices.map((i) => i.invoiceNo)].some((v) =>
     v.toLowerCase().includes(q),
   )
 }

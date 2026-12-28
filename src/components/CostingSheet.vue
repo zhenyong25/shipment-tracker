@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Coins, ListFilter, Pencil, ReceiptText, Trash2, TrendingDown, TrendingUp, Upload, Wallet } from '@lucide/vue'
+import { Coins, ListFilter, Pencil, ReceiptText, Signature, Trash2, TrendingDown, TrendingUp, Upload, Wallet } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { CHARGES, type ChargeRow } from '../lib/charges'
 import { ask } from '../lib/confirm'
@@ -40,6 +40,14 @@ function setRate(e: Event) {
 }
 async function confirmRemove(no: string) {
   if (await ask(`Remove invoice ${no}?`, 'Its costs are taken off this job too.', 'Remove invoice')) props.save((job) => removeInvoice(job, no))
+}
+const hasTax = computed(() => CHARGES[props.job.type].some((c) => c.tax))
+function setName(id: string, e: Event) {
+  const value = (e.target as HTMLInputElement).value.trim()
+  props.save((job) => {
+    if (value) job.fields[id] = value
+    else delete job.fields[id]
+  })
 }
 const columns = computed(() =>
   usd.value
@@ -91,10 +99,10 @@ const columns = computed(() =>
     <p v-if="!shown.length" class="muted">No charges entered yet.</p>
     <div v-else class="scroll">
       <table class="costing">
-        <thead><tr><th>Code</th><th>Charge</th><th v-for="[, label] in columns" :key="label" class="num">{{ label }}</th></tr></thead>
+        <thead><tr><th>Code</th><th>Charge</th><th v-if="hasTax">Tax code</th><th v-for="[, label] in columns" :key="label" class="num">{{ label }}</th></tr></thead>
         <tbody>
           <template v-for="(r, i) in shown" :key="r.row.id">
-            <tr v-if="isNewSection(i)" class="section"><th :colspan="2 + columns.length">{{ r.row.section }}</th></tr>
+            <tr v-if="isNewSection(i)" class="section"><th :colspan="(hasTax ? 3 : 2) + columns.length">{{ r.row.section }}</th></tr>
             <tr>
               <td class="code">{{ r.row.code }}</td>
               <td>{{ r.row.label }}<small v-if="r.row.note">{{ r.row.note }}</small>
@@ -102,6 +110,7 @@ const columns = computed(() =>
                   {{ l.name }}: <template v-if="l.foreign !== null">{{ l.currency }} {{ money(l.foreign) }} × {{ l.rate }} = </template>RM {{ money(l.myr) }}
                 </small>
               </td>
+              <td v-if="hasTax">{{ r.row.tax }}</td>
               <td v-for="[key, label] in columns" :key="key" class="num">
                 <strong v-if="key === 'cost' && r.lines.length" class="from-invoice">{{ money(sum(r.lines.map((l) => l.myr))) }}</strong>
                 <input type="number" step="0.01" :aria-label="`${r.row.label}, ${key === 'cost' && r.lines.length ? 'extra ' : ''}${label}`"
@@ -111,6 +120,14 @@ const columns = computed(() =>
           </template>
         </tbody>
       </table>
+    </div>
+  </section>
+
+  <section>
+    <h2><Signature />Sign-off</h2>
+    <div class="form">
+      <label>Billed by <input v-saved-value="job.fields.billedBy" maxlength="80" @change="setName('billedBy', $event)" /></label>
+      <label>Checked by <input v-saved-value="job.fields.checkedBy" maxlength="80" @change="setName('checkedBy', $event)" /></label>
     </div>
   </section>
 </template>
