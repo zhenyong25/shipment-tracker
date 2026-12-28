@@ -1,4 +1,4 @@
-import type { TextItem } from './documents'
+import type { TextItem } from './pdfText'
 
 /** Reads a PDF's text in the browser. The file is not sent anywhere. */
 export async function readPdf(file: File): Promise<TextItem[]> {
