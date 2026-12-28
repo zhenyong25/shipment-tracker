@@ -8,26 +8,57 @@ export interface FieldDef {
   options?: string[]
 }
 export interface FieldGroup { title: string; fields: FieldDef[] }
-export interface Step { id: string; label: string }
+export interface Step { id: string; label: string; no: string }
+export type InvoiceKind = 'carrier' | 'haulier' | 'agent'
+
+export const INVOICE_KINDS: Record<InvoiceKind, string> = {
+  carrier: 'Shipping line / airline', haulier: 'Haulier / transporter', agent: 'Forwarding agent',
+}
+
+const numbered = (steps: [id: string, label: string, no?: string][]): Step[] =>
+  steps.map(([id, label, no], i) => ({ id, label, no: no ?? String(i + 1) }))
 
 /** The export process, in order. */
-export const EXPORT_STEPS: Step[] = [
-  { id: 'quotation', label: 'Quotation' },
-  { id: 'booking', label: 'Booking' },
-  { id: 'job_sheet', label: 'Open job sheet' },
-  { id: 'haulier', label: 'Arrange haulier' },
-  { id: 'si', label: 'Prepare SI' },
-  { id: 'bl', label: 'Check and confirm BL' },
-  { id: 'carrier_invoice', label: 'Carrier invoice received' },
-  { id: 'haulier_invoice', label: 'Haulier invoice received' },
-  { id: 'bill_customer', label: 'Bill customer' },
-]
+export const EXPORT_STEPS = numbered([
+  ['quotation', 'Quotation'],
+  ['booking', 'Booking'],
+  ['job_sheet', 'Open job sheet'],
+  ['haulier', 'Arrange haulier'],
+  ['si', 'Prepare SI'],
+  ['bl', 'Check and confirm BL'],
+  ['carrier_invoice', 'Carrier invoice received'],
+  ['haulier_invoice', 'Haulier invoice received'],
+  ['bill_customer', 'Bill customer'],
+])
+
+/** The import process, in order. Ids differ from the export ones, so a step always belongs to one process. */
+export const IMPORT_STEPS = numbered([
+  ['im_bl', 'BL from customer'],
+  ['im_job_sheet', 'Update job sheet'],
+  ['im_noa', 'Notice of arrival'],
+  ['im_eta', 'Update ETA'],
+  ['im_inv_pkl', 'Invoice and packing list'],
+  ['im_k1', 'Prepare K1'],
+  // Only once the customer confirms.
+  ['im_duty', 'Pay duty / SST'],
+  ['im_transport', 'Arrange transport'],
+  ['im_agent_invoice', 'Agent invoice received', '9a'],
+  ['im_transport_invoice', 'Transport invoice received', '9b'],
+  ['im_bill_customer', 'Bill customer', '10'],
+])
+
+/** Steps that are certainly done once an invoice of this kind arrives. */
+export const INVOICE_STEPS: Record<InvoiceKind, string[]> = {
+  carrier: ['carrier_invoice', 'booking', 'job_sheet'],
+  haulier: ['haulier_invoice', 'im_transport_invoice', 'haulier', 'im_transport', 'booking'],
+  agent: ['im_agent_invoice'],
+}
 
 interface JobTypeDef {
   label: string
   prefix: string
   groups: FieldGroup[]
-  /** Empty when the process has not been defined yet; the checklist is used instead. */
+  /** Empty for jobs with no set process. */
   steps: Step[]
   checklist: string[]
   /** Who each document is tracked for. One unnamed party means a plain checklist. */
@@ -101,14 +132,16 @@ export const JOB_TYPES: Record<JobType, JobTypeDef> = {
   sea_export: { label: 'Sea export', prefix: 'SE', usd: true, ...seaExport },
   sea_export_local: { label: 'Sea export (East Malaysia and Labuan)', prefix: 'SL', usd: false, ...seaExport },
   sea_import: {
-    label: 'Sea import', prefix: 'SI', usd: true, groups: sea('Forwarder'), steps: [], parties: ['Consignee', 'Forwarder'], containerPlace: 'Depot',
+    label: 'Sea import', prefix: 'SI', usd: true, groups: sea('Forwarder'), steps: IMPORT_STEPS, parties: ['Consignee', 'Forwarder'], containerPlace: 'Depot',
     checklist: ['INV + PKL', 'BL original / telex', 'Form E', 'NOA', 'LOI', 'DK1', 'K1 confirmed', 'Tax invoice fwdg', 'Duty payment', 'Manifest', 'EDO', 'ROT', 'Gatepass / unstuff', 'Loading'],
   },
   air_export: { label: 'Air export', prefix: 'AE', steps: EXPORT_STEPS, ...airDocs },
-  air_import: { label: 'Air import', prefix: 'AI', steps: [], ...airDocs },
+  air_import: { label: 'Air import', prefix: 'AI', steps: IMPORT_STEPS, ...airDocs },
   transport: { label: 'Transport', prefix: 'TP', groups: basic, steps: [], checklist: [], parties: [''], usd: true },
   warehouse: { label: 'Warehouse', prefix: 'WH', groups: basic, steps: [], checklist: [], parties: [''], usd: true },
 }
+
+export const isImport = (type: JobType) => JOB_TYPES[type].steps === IMPORT_STEPS
 export const JOB_TYPE_IDS = Object.keys(JOB_TYPES) as JobType[]
 
 export const fieldLabel = (type: JobType, id: string) =>
