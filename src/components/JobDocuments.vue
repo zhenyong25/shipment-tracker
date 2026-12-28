@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { docKey, formatDate, toDateString, type Container, type Job } from '../lib/job'
 import { JOB_TYPES } from '../lib/jobTypes'
+import { SHIPPING_DOCS } from '../lib/shippingDocs'
 
 const props = defineProps<{ job: Job; save: (change: (job: Job) => void) => void }>()
 const def = computed(() => JOB_TYPES[props.job.type])
@@ -19,6 +20,14 @@ const removeContainer = (i: number) => props.save((job) => job.containers.splice
 </script>
 
 <template>
+  <section v-if="job.received?.length">
+    <h2>Documents received</h2>
+    <ul class="invoices">
+      <li v-for="d in job.received" :key="d.type + d.refNo">
+        <span><strong>{{ SHIPPING_DOCS[d.type] }}</strong> · {{ d.refNo }}<small>{{ d.fileName }} · added {{ formatDate(d.date) }}. The file itself isn't stored.</small></span>
+      </li>
+    </ul>
+  </section>
   <section v-if="def.checklist.length">
     <h2>Document checklist</h2>
     <div class="scroll">

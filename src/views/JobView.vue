@@ -5,7 +5,7 @@ import NotFoundView from './NotFoundView.vue'
 import CostingSheet from '../components/CostingSheet.vue'
 import FieldGroups from '../components/FieldGroups.vue'
 import JobDocuments from '../components/JobDocuments.vue'
-import { customer, formatDate, progressLabel, siIsUrgent, toDateString, type Job } from '../lib/job'
+import { customer, dueLabel, formatDate, progressLabel, toDateString, type Job } from '../lib/job'
 import { isImport, JOB_TYPES } from '../lib/jobTypes'
 import { useJobStore } from '../stores/jobs'
 
@@ -54,7 +54,7 @@ function remove() {
         <p class="muted">{{ def.label }} · {{ customer(job) || 'Customer not set' }} · {{ job.fields.pol || '?' }} → {{ job.fields.pod || '?' }} · {{ isImport(job.type) ? `ETA ${formatDate(job.fields.etaPod)}` : `ETD ${formatDate(job.fields.etdPol)}` }}</p>
         <span class="badges">
           <span class="badge" :class="{ done: job.completed }">{{ job.completed || !def.steps.length ? progressLabel(job) : `Next: ${progressLabel(job)}` }}</span>
-          <span v-if="siIsUrgent(job)" class="badge late">SI due</span>
+          <span v-if="dueLabel(job)" class="badge late">{{ dueLabel(job) }}</span>
         </span>
       </div>
       <div class="row">

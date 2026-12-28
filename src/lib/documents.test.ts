@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CHARGES } from './charges'
-import { parseDocument, suggestCharge, type BookingDoc, type InvoiceDoc, type TextItem } from './documents'
+import { parseDocument, suggestCharge, type BookingDoc, type InvoiceDoc } from './documents'
+import type { TextItem } from './pdfText'
 
 // Made-up documents that follow the layout of the carrier's PDFs.
 const at = (x: number, y: number, text: string): TextItem => ({ x, y, text })

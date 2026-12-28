@@ -1,5 +1,6 @@
 import { CHARGES } from './charges'
-import { JOB_TYPES, type InvoiceKind, type JobType } from './jobTypes'
+import type { ShippingDocType } from './shippingDocs'
+import { isImport, JOB_TYPES, type InvoiceKind, type JobType } from './jobTypes'
 
 export interface Container { no: string; delivery: string; advise: string; place: string }
 export interface ChargeEntry { cost?: number; amount?: number; costUsd?: number; amountUsd?: number }
@@ -20,10 +21,14 @@ export interface SupplierInvoice {
   supplier?: string
   invoiceNo: string
   date: string
+  /** The customer settles this one with the supplier, so it is not a cost of this job. */
+  paidByCustomer?: boolean
   /** Empty when the invoice was typed in. */
   fileName: string
   lines: InvoiceLine[]
 }
+export interface ReceivedDoc { type: ShippingDocType; refNo: string; fileName: string; date: string }
+
 export const invoiceKind = (i: SupplierInvoice): InvoiceKind => i.kind ?? 'carrier'
 
 export interface Job {
@@ -42,6 +47,7 @@ export interface Job {
   fxRate?: number
   invoices: SupplierInvoice[]
   bookingFile?: string
+  received?: ReceivedDoc[]
 }
 
 export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
@@ -59,7 +65,8 @@ export function newJob(type: JobType, jobNo: string, now = new Date()): Job {
   }
 }
 
-export const customer = (j: Job) => j.fields.billTo || j.fields.shipper || ''
+/** Who the job is for: the consignee of an import, or the shipper of anything else, unless someone else is billed. */
+export const customer = (j: Job) => j.fields.billTo || (isImport(j.type) && j.fields.consignee) || j.fields.shipper || ''
 export const docKey = (doc: string, party: string) => (party ? `${party}: ${doc}` : doc)
 
 /** The first step not ticked. A missing quotation doesn't hold up a job that is already booked. */
@@ -72,14 +79,16 @@ export function progressLabel(j: Job): string {
   return nextStep(j)?.label ?? 'All steps done'
 }
 
-export const SI_WARNING_DAYS = 3
-/** An export job whose cut-off (or ETD, if no cut-off is set) is near or past, with no SI prepared. */
-export function siIsUrgent(j: Job, now = new Date()): boolean {
-  const deadline = j.fields.siCutoff || j.fields.etdPol
-  if (!deadline || j.completed || j.steps.si || !JOB_TYPES[j.type].steps.some((s) => s.id === 'si')) return false
+export const WARNING_DAYS = 3
+/** The document that is running late: the SI for an export, or the K1 for an import. Empty when nothing is. */
+export function dueLabel(j: Job, now = new Date()): '' | 'SI due' | 'K1 due' {
+  const [step, deadline, label] = isImport(j.type)
+    ? (['im_k1', j.fields.etaPod, 'K1 due'] as const)
+    : (['si', j.fields.siCutoff || j.fields.etdPol, 'SI due'] as const)
+  if (!deadline || j.completed || j.steps[step] || !JOB_TYPES[j.type].steps.some((s) => s.id === step)) return ''
   const limit = new Date(now)
-  limit.setDate(limit.getDate() + SI_WARNING_DAYS)
-  return deadline.slice(0, 10) <= toDateString(limit)
+  limit.setDate(limit.getDate() + WARNING_DAYS)
+  return deadline.slice(0, 10) <= toDateString(limit) ? label : ''
 }
 
 export function matches(j: Job, query: string): boolean {
@@ -90,15 +99,16 @@ export function matches(j: Job, query: string): boolean {
 }
 
 export const invoiceTotal = (inv: SupplierInvoice) => sum(inv.lines.map((l) => l.myr))
+export const ourInvoices = (j: Job) => j.invoices.filter((i) => !i.paidByCustomer)
 export const invoiceLinesFor = (j: Job, chargeId: string) =>
-  j.invoices.flatMap((inv) => inv.lines.filter((l) => l.chargeId === chargeId).map((line) => ({ ...line, invoiceNo: inv.invoiceNo })))
+  ourInvoices(j).flatMap((inv) => inv.lines.filter((l) => l.chargeId === chargeId).map((line) => ({ ...line, invoiceNo: inv.invoiceNo })))
 
 export interface Totals { cost: number; amount: number; costUsd: number; amountUsd: number; profit: number | null }
 
 /** Profit is in MYR, or null while there are USD entries but no exchange rate. */
 export function totals(j: Job): Totals {
   const entries = CHARGES[j.type].map((c) => j.charges[c.id] ?? {})
-  const cost = sum([...entries.map((e) => e.cost ?? 0), ...j.invoices.map(invoiceTotal)])
+  const cost = sum([...entries.map((e) => e.cost ?? 0), ...ourInvoices(j).map(invoiceTotal)])
   const amount = sum(entries.map((e) => e.amount ?? 0))
   const costUsd = sum(entries.map((e) => e.costUsd ?? 0))
   const amountUsd = sum(entries.map((e) => e.amountUsd ?? 0))

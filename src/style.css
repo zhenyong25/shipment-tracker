@@ -134,6 +134,11 @@ small { display: block; font-size: .875rem; font-weight: 400; color: var(--muted
 .check { display: flex; align-items: center; gap: 10px; font-weight: 400; min-height: 28px; }
 .check input { width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--accent); }
 .add { margin-top: 12px; }
+.gap { margin-bottom: 10px; }
+.saved { list-style: none; margin: 0 0 12px; padding: 10px 14px; border-radius: 6px; background: var(--done-bg); color: var(--done); }
+.payer { border: 0; }
+.payer legend { float: left; width: 100%; font-weight: 600; margin-bottom: 4px; }
+.payer .check { clear: both; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 20px; margin-top: 12px; }
 .panel .costing { min-width: 640px; }
 

@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { invoiceKind, newJob, toDateString, type Job, type SupplierInvoice } from '../lib/job'
 import { INVOICE_STEPS, JOB_TYPES, type JobType } from '../lib/jobTypes'
+import type { ShippingDoc } from '../lib/shippingDocs'
 import { loadJobs, saveJobs } from '../lib/storage'
 import { sampleJobs } from '../lib/sample'
 
@@ -79,14 +80,36 @@ export function applyBooking(job: Job, fields: Record<string, string>, fileName:
   tick(job, ['booking', 'job_sheet', 'im_job_sheet'])
 }
 
+function addContainers(job: Job, numbers: string[]) {
+  for (const no of numbers) {
+    if (!job.containers.some((c) => sameText(c.no, no))) job.containers.push({ no, delivery: '', advise: '', place: '' })
+  }
+}
+
 /** Adds an invoice's costs. Its shipment details only fill what the job leaves blank. */
 export function applyInvoice(job: Job, invoice: SupplierInvoice, fields: Record<string, string> = {}, containers: string[] = []) {
   job.invoices.push(invoice)
   for (const [key, value] of Object.entries(fields)) job.fields[key] ||= value
-  for (const no of containers) {
-    if (!job.containers.some((c) => sameText(c.no, no))) job.containers.push({ no, delivery: '', advise: '', place: '' })
-  }
+  addContainers(job, containers)
   tick(job, INVOICE_STEPS[invoiceKind(invoice)])
+}
+
+/** Adds a BL, arrival notice, packing list, Form E or commercial invoice to an import job. */
+export function applyShippingDoc(job: Job, doc: ShippingDoc, fileName: string) {
+  for (const [key, value] of Object.entries(doc.fields)) {
+    // The arrival notice has the latest ETA. Anything else only fills what is blank.
+    if (doc.docType === 'noa' && key === 'etaPod') job.fields[key] = value
+    else job.fields[key] ||= value
+  }
+  if (doc.blNo) job.fields.mblNo ||= doc.blNo
+  addContainers(job, doc.containers)
+
+  const others = (job.received ?? []).filter((d) => d.type !== doc.docType || d.refNo !== doc.refNo)
+  job.received = [...others, { type: doc.docType, refNo: doc.refNo, fileName, date: today() }]
+  const has = (type: ShippingDoc['docType']) => job.received!.some((d) => d.type === type)
+  if (doc.docType === 'bl') tick(job, ['im_bl', 'im_job_sheet'])
+  if (doc.docType === 'noa') tick(job, doc.fields.etaPod ? ['im_noa', 'im_eta'] : ['im_noa'])
+  if (has('commercial_invoice') && has('packing_list')) tick(job, ['im_inv_pkl'])
 }
 
 export function removeInvoice(job: Job, invoiceNo: string) {

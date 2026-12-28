@@ -42,8 +42,8 @@ export const IMPORT_STEPS = numbered([
   // Only once the customer confirms.
   ['im_duty', 'Pay duty / SST'],
   ['im_transport', 'Arrange transport'],
-  ['im_agent_invoice', 'Agent invoice received', '9a'],
-  ['im_transport_invoice', 'Transport invoice received', '9b'],
+  ['im_agent_invoice', 'Invoice from agent', '9a'],
+  ['im_transport_invoice', 'Invoice from transport', '9b'],
   ['im_bill_customer', 'Bill customer', '10'],
 ])
 
@@ -79,6 +79,15 @@ const transport: FieldGroup = {
   fields: [f('transportCompany', 'Company'), f('vehicleNo', 'Vehicle no'), f('driver', 'Driver / contact no'), f('requestNo', 'Request no')],
 }
 const remark: FieldGroup = { title: 'Remarks', fields: [f('remark', 'Remark', 'textarea')] }
+
+/** What the K1 declaration needs, from the supplier's documents. */
+const customs: FieldGroup = {
+  title: 'Customs (K1)',
+  fields: [
+    f('supplierInvoiceNo', 'Supplier invoice no'), f('invoiceValue', 'Invoice value'), f('hsCode', 'HS code'), f('originCountry', 'Country of origin'),
+    f('quantity', 'Quantity'), f('packages', 'Packages'), f('measurement', 'Measurement'), f('formENo', 'Form E reference no'),
+  ],
+}
 
 const sea = (forwarder: string): FieldGroup[] => [
   {
@@ -122,6 +131,9 @@ const basic: FieldGroup[] = [
   transport, remark,
 ]
 
+/** Puts the customs fields after the cargo. */
+const withCustoms = (groups: FieldGroup[]) => groups.flatMap((g) => (g === cargo ? [g, customs] : [g]))
+
 const seaExport = {
   groups: sea('Fwdg agent'), steps: EXPORT_STEPS, parties: [''], containerPlace: 'Port',
   checklist: ['Booking release', 'INV + PKL', 'Shipping instruction', 'Draft HBL', 'Draft MBL', 'HBL/MBL confirmed', 'Duty payment', 'Pre-alert', 'Courier BL', 'K2', 'ROT - CMO', 'Fumigate', 'Fumigation cert', 'Insurance'],
@@ -132,11 +144,11 @@ export const JOB_TYPES: Record<JobType, JobTypeDef> = {
   sea_export: { label: 'Sea export', prefix: 'SE', usd: true, ...seaExport },
   sea_export_local: { label: 'Sea export (East Malaysia and Labuan)', prefix: 'SL', usd: false, ...seaExport },
   sea_import: {
-    label: 'Sea import', prefix: 'SI', usd: true, groups: sea('Forwarder'), steps: IMPORT_STEPS, parties: ['Consignee', 'Forwarder'], containerPlace: 'Depot',
+    label: 'Sea import', prefix: 'SI', usd: true, groups: withCustoms(sea('Forwarder')), steps: IMPORT_STEPS, parties: ['Consignee', 'Forwarder'], containerPlace: 'Depot',
     checklist: ['INV + PKL', 'BL original / telex', 'Form E', 'NOA', 'LOI', 'DK1', 'K1 confirmed', 'Tax invoice fwdg', 'Duty payment', 'Manifest', 'EDO', 'ROT', 'Gatepass / unstuff', 'Loading'],
   },
   air_export: { label: 'Air export', prefix: 'AE', steps: EXPORT_STEPS, ...airDocs },
-  air_import: { label: 'Air import', prefix: 'AI', steps: IMPORT_STEPS, ...airDocs },
+  air_import: { label: 'Air import', prefix: 'AI', steps: IMPORT_STEPS, ...airDocs, groups: withCustoms(air) },
   transport: { label: 'Transport', prefix: 'TP', groups: basic, steps: [], checklist: [], parties: [''], usd: true },
   warehouse: { label: 'Warehouse', prefix: 'WH', groups: basic, steps: [], checklist: [], parties: [''], usd: true },
 }

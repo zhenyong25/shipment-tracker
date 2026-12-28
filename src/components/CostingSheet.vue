@@ -72,7 +72,8 @@ const columns = computed(() =>
     <p v-if="!job.invoices.length && !adding" class="muted">None yet.</p>
     <ul v-if="job.invoices.length" class="invoices">
       <li v-for="inv in job.invoices" :key="inv.invoiceNo">
-        <span><strong>{{ inv.invoiceNo }}</strong> · {{ formatDate(inv.date) }} · RM {{ money(invoiceTotal(inv)) }}<small>{{ INVOICE_KINDS[invoiceKind(inv)] }}<template v-if="inv.supplier">: {{ inv.supplier }}</template> · {{ inv.fileName || 'entered by hand' }}</small></span>
+        <span><strong>{{ inv.invoiceNo }}</strong> · {{ formatDate(inv.date) }} · RM {{ money(invoiceTotal(inv)) }}<small>{{ INVOICE_KINDS[invoiceKind(inv)] }}<template v-if="inv.supplier">: {{ inv.supplier }}</template> · {{ inv.fileName || 'entered by hand' }}</small>
+          <small v-if="inv.paidByCustomer"><strong>Paid by the customer, so not in your costs</strong></small></span>
         <button type="button" class="btn" @click="confirmRemove(inv.invoiceNo)">Remove</button>
       </li>
     </ul>

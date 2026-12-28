@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { customer, formatDate, progressLabel, siIsUrgent, type Job } from '../lib/job'
+import { customer, dueLabel, formatDate, progressLabel, type Job } from '../lib/job'
 import { isImport, JOB_TYPES } from '../lib/jobTypes'
 
 defineProps<{ jobs: Job[] }>()
@@ -19,7 +19,7 @@ defineProps<{ jobs: Job[] }>()
         <td class="eta"><small>{{ isImport(j.type) ? 'ETA' : 'ETD' }}</small>{{ formatDate(isImport(j.type) ? j.fields.etaPod : j.fields.etdPol) }}</td>
         <td><span class="badges">
           <span class="badge" :class="{ done: j.completed }">{{ progressLabel(j) }}</span>
-          <span v-if="siIsUrgent(j)" class="badge late">SI due</span>
+          <span v-if="dueLabel(j)" class="badge late">{{ dueLabel(j) }}</span>
         </span></td>
       </tr>
     </tbody>

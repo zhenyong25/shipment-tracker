@@ -1,9 +1,8 @@
 import { CHARGES } from './charges'
 import { round2, sum, type InvoiceLine } from './job'
-import type { InvoiceKind, JobType } from './jobTypes'
-
-/** A piece of PDF text and where it sits on the page (y grows upwards). */
-export interface TextItem { x: number; y: number; text: string }
+import { isImport, type InvoiceKind, type JobType } from './jobTypes'
+import { clean, CONTAINER_NO, rowAt, toIsoDate, toNumber, valueOf, withoutBlanks, type TextItem } from './pdfText'
+import { parseShippingDoc, type ShippingDoc } from './shippingDocs'
 
 export interface BookingDoc {
   kind: 'booking'
@@ -15,6 +14,8 @@ export interface InvoiceDoc {
   kind: 'invoice'
   source: InvoiceKind
   supplier: string
+  /** Who the invoice is addressed to, on layouts that may be billed straight to the customer. */
+  billedTo?: string
   /** Whether the goods leave or enter Malaysia, when the invoice shows it. */
   direction: 'export' | 'import' | ''
   invoiceNo: string
@@ -27,36 +28,12 @@ export interface InvoiceDoc {
   /** False when the lines don't add up to the total printed on the invoice. */
   totalMatches: boolean
 }
-export type ParsedDoc = BookingDoc | InvoiceDoc
+export type ParsedDoc = BookingDoc | InvoiceDoc | ShippingDoc
 
-const SAME_ROW = 4
-const clean = (s: string) => s.replace(/\s+/g, ' ').trim()
-
-/** The text to the right of a label, on the same row and before `maxX`. */
-function valueOf(items: TextItem[], label: RegExp, maxX = Infinity): string {
-  const at = items.find((i) => label.test(i.text))
-  if (!at) return ''
-  // Sometimes the label and its value are one piece of text.
-  const inline = clean(at.text.replace(label, '').replace(/^\s*:/, ''))
-  if (inline) return inline
-  return clean(
-    items
-      .filter((i) => i !== at && Math.abs(i.y - at.y) <= SAME_ROW && i.x > at.x && i.x < maxX && i.text.trim() !== ':')
-      .sort((a, b) => a.x - b.x)
-      .map((i) => i.text.replace(/^:\s*/, ''))
-      .join(' '),
-  )
-}
-
-const isoDate = (s: string) => s.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? ''
-const isoFromDayFirst = (s: string) => s.replace(/^.*?(\d{2})[-/](\d{2})[-/](\d{4}).*$/, '$3-$2-$1')
 const isoDateTime = (s: string) => {
   const m = s.match(/(\d{4}-\d{2}-\d{2})[ T]+(\d{2}:\d{2})/)
   return m ? `${m[1]}T${m[2]}` : ''
 }
-const toNumber = (s: string) => (/^-?[\d,]+(\.\d+)?$/.test(s) ? Number(s.replace(/,/g, '')) : null)
-const withoutBlanks = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v))
-
 function parseBooking(items: TextItem[]): BookingDoc {
   const MIDDLE = 297 // The form has two columns of labels.
   const left = (label: RegExp) => valueOf(items, label, MIDDLE)
@@ -69,8 +46,8 @@ function parseBooking(items: TextItem[]): BookingDoc {
     freightTerm: left(/^Freight Term/i),
     description: left(/^Commodity/i),
     vessel: left(/^VSL Name\/Voy/i).replace(/\s*\/\/\s*/, ' / '),
-    etdPol: isoDate(left(/^E\.T\.D/i)),
-    etaPod: isoDate(right(/^E\.T\.A/i)),
+    etdPol: toIsoDate(left(/^E\.T\.D/i)),
+    etaPod: toIsoDate(right(/^E\.T\.A/i)),
     pol: left(/^Port of Loading/i),
     pod: right(/^Port of Discharge/i),
     volume: left(/^Cntr Q'TY/i),
@@ -108,16 +85,16 @@ function parseCarrierInvoice(items: TextItem[]): InvoiceDoc {
     supplier: clean(all.match(/^(SINOKOR MALAYSIA SDN BHD)$/m)?.[1] ?? ''),
     direction: /MALAYSIA/i.test(valueOf(items, /^Loading Port\s*:?/i)) ? 'export' : 'import',
     invoiceNo: valueOf(items, /^INVOICE NO\s*:?/i),
-    date: isoDate(valueOf(items, /^ISSUED DATE\s*:?/i)),
+    date: toIsoDate(valueOf(items, /^ISSUED DATE\s*:?/i)),
     blNo: all.match(/^\s*(SNKO\w+)\s*$/m)?.[1] ?? '',
     fields: withoutBlanks({
       vessel: [vessel, voyage].filter(Boolean).join(' / '),
-      etdPol: isoDate(valueOf(items, /^Shipment:?/i)),
+      etdPol: toIsoDate(valueOf(items, /^Shipment:?/i)),
       pol: valueOf(items, /^Loading Port\s*:?/i),
       pod: valueOf(items, /^Dischar?ging Port\s*:?/i),
       carrier: clean(all.match(/^(SINOKOR MERCHANT MARINE CO\., LTD\.)$/m)?.[1] ?? ''),
     }),
-    containers: [...new Set(all.match(/\b[A-Z]{3}U\d{7}\b/g) ?? [])],
+    containers: [...new Set(all.match(CONTAINER_NO) ?? [])],
     lines,
     statedTotal,
     totalMatches: statedTotal !== null && Math.abs(sum(lines.map((l) => l.myr)) - statedTotal) < 0.01,
@@ -130,7 +107,7 @@ function parseHaulierInvoice(items: TextItem[]): InvoiceDoc {
   const right = (label: RegExp) => valueOf(items, label)
   const [pol = '', pod = ''] = right(/^Origin \/ Dest$/i).split('/').map(clean)
   const direction = /^MY/.test(pol) && !/^MY/.test(pod) ? 'export' : /^MY/.test(pod) && !/^MY/.test(pol) ? 'import' : ''
-  const eta = isoFromDayFirst(left(/^ETA$/))
+  const eta = toIsoDate(left(/^ETA$/))
 
   // Each charge row reads: tax rate, name, quantity, amount before tax, tax, amount with tax.
   const lines: InvoiceDoc['lines'] = []
@@ -146,7 +123,7 @@ function parseHaulierInvoice(items: TextItem[]): InvoiceDoc {
   return {
     kind: 'invoice', source: 'haulier', supplier, direction,
     invoiceNo: right(/^Invoice No\.?$/i),
-    date: isoFromDayFirst(right(/^Date$/)),
+    date: toIsoDate(right(/^Date$/)),
     blNo: left(/^B\/L No\.?$/i),
     fields: withoutBlanks({
       vessel: left(/^VESSEL NAME \/ VOY$/i),
@@ -158,7 +135,53 @@ function parseHaulierInvoice(items: TextItem[]): InvoiceDoc {
       volume: left(/^Commodity$/i).match(/^\d+ x \w+/i)?.[0] ?? '',
       transportCompany: supplier,
     }),
-    containers: left(/^Container No\.?$/i).match(/\b[A-Z]{3}U\d{7}\b/g) ?? [],
+    containers: left(/^Container No\.?$/i).match(CONTAINER_NO) ?? [],
+    lines, statedTotal,
+    totalMatches: statedTotal !== null && Math.abs(sum(lines.map((l) => l.myr)) - statedTotal) < 0.01,
+  }
+}
+
+/** The local charges that CMA CGM / CNC bills at the port of discharge. */
+function parseCmaInvoice(items: TextItem[]): InvoiceDoc {
+  const heading = items.find((i) => /^Charge Description$/.test(i.text))
+  const end = items.find((i) => /^Currency Charge Totals$/.test(i.text))
+  const table = heading && end ? items.filter((i) => i.y < heading.y - 5 && i.y > end.y + 5) : []
+
+  const lines: InvoiceDoc['lines'] = []
+  // Long names continue on the next row, which has no amount.
+  for (const name of table.filter((i) => i.x >= 60 && i.x < 250).sort((a, b) => b.y - a.y)) {
+    const row = rowAt(table, name.y, 2)
+    const myr = toNumber(row.filter((i) => i.x > 520).at(-1)?.text ?? '')
+    const last = lines.at(-1)
+    if (myr === null) {
+      if (last) last.name = clean(`${last.name} ${name.text}`)
+      continue
+    }
+    const currency = row.find((i) => i.x > 380 && /^[A-Z]{3}$/.test(i.text))?.text ?? 'MYR'
+    const original = toNumber(row.find((i) => i.x > 440 && i.x < 520)?.text ?? '')
+    const foreign = currency === 'MYR' ? null : original
+    lines.push({ name: name.text, currency, foreign, rate: foreign ? Math.round((myr / foreign) * 10_000) / 10_000 : 1, myr })
+  }
+  // SST is only given as one total, so it becomes its own line.
+  const sst = toNumber(valueOf(items, /^Total SST$/)) ?? 0
+  if (sst) lines.push({ name: 'SST', currency: 'MYR', rate: 1, foreign: null, myr: sst })
+
+  const statedTotal = toNumber(valueOf(items, /^Total Including Tax$/))
+  const title = items.find((i) => /^INVOICE$/.test(i.text))
+  const pod = valueOf(items, /^Discharge Port:/)
+  return {
+    kind: 'invoice', source: 'carrier', supplier: 'CMA CGM',
+    billedTo: valueOf(items, /^Invoice To:/),
+    direction: /KLANG|PENANG|PASIR GUDANG|TANJUNG PELEPAS|MALAYSIA/i.test(pod) ? 'import' : 'export',
+    invoiceNo: title ? (items.filter((i) => Math.abs(i.x - title.x) < 5 && i.y < title.y - 2).sort((a, b) => b.y - a.y)[0]?.text ?? '') : '',
+    date: toIsoDate(valueOf(items, /^Date:/)),
+    blNo: valueOf(items, /^Bill of Lading:/, 290),
+    fields: withoutBlanks({
+      vessel: [valueOf(items, /^Vessel:/, 460), valueOf(items, /^Voyage:/, 130)].filter(Boolean).join(' / '),
+      pol: valueOf(items, /^Load Port:/, 295), pod,
+      etaPod: toIsoDate(valueOf(items, /^Call Date:/)),
+    }),
+    containers: valueOf(items, /^Container Number\(s\):/).match(CONTAINER_NO) ?? [],
     lines, statedTotal,
     totalMatches: statedTotal !== null && Math.abs(sum(lines.map((l) => l.myr)) - statedTotal) < 0.01,
   }
@@ -166,6 +189,12 @@ function parseHaulierInvoice(items: TextItem[]): InvoiceDoc {
 
 export function parseDocument(items: TextItem[]): ParsedDoc {
   if (!items.length) throw new Error('This PDF has no readable text. It is probably a scan or a photo. Open the job and enter the invoice by hand under Costing.')
+  const shippingDoc = parseShippingDoc(items)
+  if (shippingDoc) return shippingDoc
+  if (items.some((i) => /^CMA CGM/i.test(i.text)) && items.some((i) => /^Charge Description$/.test(i.text))) {
+    const doc = parseCmaInvoice(items)
+    if (doc.invoiceNo && doc.lines.length) return doc
+  }
   if (items.some((i) => /^Booking Confirmation$/i.test(i.text.trim()))) {
     const doc = parseBooking(items)
     if (doc.fields.bookingNo) return doc
@@ -196,6 +225,7 @@ const CHARGE_RULES: [invoice: RegExp, sheet: RegExp][] = [
   [/\bSEAL\b/i, /^Container Seal/i],
   [/TERMINAL HANDLING|\bTHC\b/i, /^Terminal Handling/i],
   [/TELEX/i, /^Telex/i],
+  [/CLEANING/i, /^Container Cleaning/i],
   [/PEAK SEASON|\bPSS\b/i, /^Peak Season/i],
   [/\bISPS\b/i, /ISPS/i],
   [/DEMURRAGE/i, /^Demur/i],
@@ -205,6 +235,10 @@ const CHARGE_RULES: [invoice: RegExp, sheet: RegExp][] = [
 /** Suggests a costing line. `sure` is false when it only fits under a general line, or nowhere. */
 export function suggestCharge(type: JobType, name: string, source: InvoiceKind = 'carrier'): { chargeId: string; sure: boolean } {
   const rows = CHARGES[type]
+  // A carrier's documentation fee on an import is most likely for the delivery order, not for customs.
+  if (source === 'carrier' && isImport(type) && /DOCUMENTATION/i.test(name)) {
+    return { chargeId: rows.find((r) => /^Delivery Order/i.test(r.label))?.id ?? '', sure: false }
+  }
   const rule = CHARGE_RULES.find(([invoice]) => invoice.test(name))
   const hit = rule && rows.find((r) => rule[1].test(r.label))
   if (hit) return { chargeId: hit.id, sure: true }
