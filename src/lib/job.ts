@@ -28,7 +28,7 @@ export interface SupplierInvoice {
   fileName: string
   lines: InvoiceLine[]
 }
-export interface ReceivedDoc { type: ShippingDocType; refNo: string; fileName: string; date: string }
+export interface ReceivedDoc { type: ShippingDocType; refNo: string; fileName: string; /** When it was added. */ date: string; /** The document's own date. Missing on documents added before this was kept. */ docDate?: string }
 
 export const invoiceKind = (i: SupplierInvoice): InvoiceKind => i.kind ?? 'carrier'
 
@@ -41,13 +41,14 @@ export interface Job {
   completed: boolean
   fields: Record<string, string>
   containers: Container[]
-  /** Step or document id, and the date it was ticked. */
+  /** Step or document id, and its date: that of the document behind it, or else the day it was ticked. */
   steps: Record<string, string>
   docs: Record<string, string>
   charges: Record<string, ChargeEntry>
   fxRate?: number
   invoices: SupplierInvoice[]
   bookingFile?: string
+  bookingDate?: string
   received?: ReceivedDoc[]
   /** PDFs in the file storage. */
   files?: StoredFile[]
@@ -59,6 +60,24 @@ export const sum = (ns: number[]) => round2(ns.reduce((a, b) => a + b, 0))
 export function toDateString(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/** The date of the document behind a step, or empty when there is none. With several documents, the latest. */
+export function documentDate(j: Job, step: string): string {
+  const latest = (dates: (string | undefined)[]) => dates.filter((d) => !!d).sort().at(-1) ?? ''
+  const received = (...types: ShippingDocType[]) => latest((j.received ?? []).filter((d) => types.includes(d.type)).map((d) => d.docDate))
+  const invoiced = (kind: InvoiceKind) => latest(j.invoices.filter((i) => invoiceKind(i) === kind).map((i) => i.date))
+  switch (step) {
+    case 'booking': case 'job_sheet': return j.bookingDate || invoiced('carrier') || (step === 'booking' ? invoiced('haulier') : '')
+    case 'im_bl': return received('bl')
+    case 'im_job_sheet': return received('bl') || j.bookingDate || ''
+    case 'im_noa': case 'im_eta': return received('noa')
+    case 'im_inv_pkl': return received('commercial_invoice', 'packing_list')
+    case 'carrier_invoice': return invoiced('carrier')
+    case 'haulier': case 'haulier_invoice': case 'im_transport': case 'im_transport_invoice': return invoiced('haulier')
+    case 'im_agent_invoice': return invoiced('agent')
+    default: return ''
+  }
 }
 
 export function newJob(type: JobType, jobNo: string, now = new Date()): Job {

@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { applyInvoice, applyShippingDoc, useJobStore } from '../stores/jobs'
 import { parseDocument, suggestCharge, type InvoiceDoc } from './documents'
-import { customer, dueLabel, ourInvoices, totals } from './job'
+import { customer, documentDate, dueLabel, ourInvoices, toDateString, totals } from './job'
 import type { TextItem } from './pdfText'
 import { matchShippingDoc, sameValue, type ShippingDoc } from './shippingDocs'
 
@@ -17,19 +17,21 @@ const BL = page(
   [167, 497, 'TEST'], [195, 497, 'PANELS'],
   [3, 480, 'TSTU7654321'], [138, 480, '40HC'], [167, 480, '2'], [181, 480, 'PALLETS'], [426, 480, '500.000'], [541, 480, '10.000'],
   [127, 362, 'Shipped'], [166, 362, 'on'], [180, 362, 'Board'], [281, 362, '27-NOV-2030'],
+  [0, 42, 'PLACE AND DATE OF ISSUE'], [170, 42, 'TIANJIN'], [243, 42, '28 NOV 2030'],
 )
 const NOA = page(
-  [201, 755, 'ARRIVAL NOTICE'], [23, 645, 'VESSEL / VOY-NO /POD ETA:'], [159, 646, 'TEST VESSEL'], [304, 646, 'V001S'], [450, 646, '24-DEC-30'],
+  [201, 755, 'ARRIVAL NOTICE'], [23, 750, '21-DEC-2030'], [23, 645, 'VESSEL / VOY-NO /POD ETA:'], [159, 646, 'TEST VESSEL'], [304, 646, 'V001S'], [450, 646, '24-DEC-30'],
   [23, 598, 'POL/POD/IMPORT ABP:'], [167, 599, 'TIANJIN XINGANG'], [302, 599, 'PORT KLANG (WESTPORT TERMINAL)'],
   [23, 584, 'B/L-NO / DEST / TYPE:'], [167, 586, 'TST0000001'], [23, 556, 'CONSIGNEE:'], [168, 558, 'SAMPLE IMPORTS SDN BHD'],
 )
-const tradeDoc = (title: string) => page(
+const tradeDoc = (title: string, date = '2030-10-21') => page(
+  [29, 640, 'Date'], [70, 640, '：'], [123, 640, date],
   [192, 786, 'EXAMPLE PANELS LTD'], [200, 685, title], [388, 640, 'Invoice No.:'], [459, 640, 'INV-0001-'],
   [29, 609, 'Messrs'], [58, 609, '：'], [123, 609, 'Sample Imports Sdn Bhd'], [388, 609, 'Customer PO No.'], [459, 609, '：PO-1'],
   [307, 349, 'PC'], [29, 262, 'Country of Origin'], [97, 262, '：China'], [29, 243, 'Hs Code'], [64, 243, '：85414300'],
 )
 const CI = [...tradeDoc('Commercial Invoice'), ...page([29, 486, 'Trade Term'], [123, 486, 'CIF'], [183, 486, 'under INCOTERMS 2020'], [537, 382, 'USD'], [118, 310, 'Total'], [261, 311, '594'], [526, 311, '9,000.50'])]
-const PL = [...tradeDoc('Packing List'), ...page([355, 504, 'Gross Weight'], [432, 504, 'No. of'], [503, 504, 'MEAS'], [48, 419, 'Total'], [205, 419, '594'], [306, 419, '1,400'], [365, 419, '1,500.5'], [439, 419, '20'], [507, 419, '30.5'])]
+const PL = [...tradeDoc('Packing List', '2030-10-23'), ...page([355, 504, 'Gross Weight'], [432, 504, 'No. of'], [503, 504, 'MEAS'], [48, 419, 'Total'], [205, 419, '594'], [306, 419, '1,400'], [365, 419, '1,500.5'], [439, 419, '20'], [507, 419, '30.5'])]
 const FORM_E = page(
   [418, 728, 'FORM E'], [381, 752, 'CERTIFICATE OF ORIGIN'], [311, 786, 'Reference No.:'], [361, 786, '0000000000001'], [396, 692, "THE PEOPLE'S REPUBLIC OF CHINA"],
   [51, 727, "2.Products consigned to (Consignee's name,address,country)"], [57, 719, 'SAMPLE IMPORTS SDN BHD'],
@@ -112,6 +114,17 @@ describe('matching import documents to jobs', () => {
     expect(job().received).toHaveLength(5)
     await add(CI)
     expect(job().received).toHaveLength(5)
+  })
+  it('dates each step by its document, and puts right a date from the day it was ticked', async () => {
+    expect(job().steps).toEqual({ im_bl: '2030-11-28', im_job_sheet: '2030-11-28' })
+    await store.update(id, (j) => { j.steps = { im_bl: '2031-01-01', im_noa: '2031-01-01' } })
+    for (const items of [NOA, PL, CI, BL]) await add(items)
+    expect(job().steps).toEqual({ im_bl: '2030-11-28', im_job_sheet: '2030-11-28', im_noa: '2030-12-21', im_eta: '2030-12-21', im_inv_pkl: '2030-10-23' })
+    expect(documentDate(job(), 'im_k1')).toBe('')
+  })
+  it('uses the day it was added when the document has no date', async () => {
+    const other = await store.create('sea_import', 'SI-NODATE', (j) => applyShippingDoc(j, { ...read(BL), date: '' }, 'x.pdf'))
+    expect(store.byId(other)!.steps.im_bl).toBe(toDateString(new Date()))
   })
   it('does not guess when two jobs fit, or when the BL number is new', async () => {
     const other = read(NOA)

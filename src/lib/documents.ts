@@ -6,6 +6,8 @@ import { parseShippingDoc, type ShippingDoc } from './shippingDocs'
 
 export interface BookingDoc {
   kind: 'booking'
+  /** When the booking was made, or empty. */
+  date: string
   fields: Record<string, string>
   /** Things the job sheet needs that this booking leaves blank. */
   missing: string[]
@@ -59,7 +61,7 @@ function parseBooking(items: TextItem[]): BookingDoc {
   if (!fields.closing) missing.push(closing ? `Container closing (the booking says "${closing}")` : 'Container closing')
   if (!fields.siCutoff) missing.push(docClosing ? `SI / document cut-off (the booking says "${docClosing}")` : 'SI / document cut-off')
   missing.push('Shipper and consignee')
-  return { kind: 'booking', fields, missing }
+  return { kind: 'booking', date: toIsoDate(right(/^B\/K Date/i)), fields, missing }
 }
 
 function parseCarrierInvoice(items: TextItem[]): InvoiceDoc {

@@ -6,7 +6,7 @@ import NotFoundView from './NotFoundView.vue'
 import CostingSheet from '../components/CostingSheet.vue'
 import FieldGroups from '../components/FieldGroups.vue'
 import JobDocuments from '../components/JobDocuments.vue'
-import { customer, dueLabel, formatDate, nextStep, progressLabel, toDateString, type Job } from '../lib/job'
+import { customer, documentDate, dueLabel, formatDate, nextStep, progressLabel, toDateString, type Job } from '../lib/job'
 import { isImport, JOB_TYPES } from '../lib/jobTypes'
 import { ask } from '../lib/confirm'
 import { stepIcon, TYPE_ICONS } from '../lib/icons'
@@ -34,7 +34,7 @@ async function save(change: (job: Job) => void) {
 function toggleStep(id: string) {
   const done = !job.value!.steps[id]
   save((j) => {
-    if (done) j.steps[id] ??= toDateString(new Date())
+    if (done) j.steps[id] ??= documentDate(j, id) || toDateString(new Date())
     else delete j.steps[id]
   })
 }
