@@ -20,6 +20,7 @@ export const router = createRouter({
     { path: '/jobs', component: JobListView, meta: { title: 'Jobs' } },
     { path: '/jobs/new', component: NewJobView, meta: { title: 'New job' } },
     { path: '/jobs/:id', component: JobView, props: true, meta: { title: 'Job' } },
+    { path: '/jobs/:id/make/:kind', component: () => import('./views/MakeDocumentView.vue'), props: true, meta: { title: 'Make a document' } },
     { path: '/upload', component: UploadView, meta: { title: 'Upload documents' } },
     { path: '/documents', component: DocumentsView, meta: { title: 'Documents' } },
     { path: '/money', component: MoneyView, meta: { title: 'Money' } },

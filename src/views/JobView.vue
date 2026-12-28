@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, Calculator, Check, CircleCheckBig, ClipboardList, FolderOpen, RotateCcw, Trash2, TriangleAlert } from '@lucide/vue'
+import { ArrowRight, Calculator, Check, CircleCheckBig, ClipboardList, FilePen, FolderOpen, RotateCcw, Trash2, TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NotFoundView from './NotFoundView.vue'
@@ -11,6 +11,7 @@ import { customer, documentDate, dueLabel, formatDate, nextStep, progressLabel, 
 import { isImport, JOB_TYPES } from '../lib/jobTypes'
 import FreeBadge from '../components/FreeBadge.vue'
 import { urgentContainers } from '../lib/freeTime'
+import { OUTGOING, outgoingFor } from '../lib/outgoing'
 import { ask } from '../lib/confirm'
 import { stepIcon, TYPE_ICONS } from '../lib/icons'
 import { hasVoyage } from '../lib/voyage'
@@ -87,6 +88,8 @@ async function remove() {
         </button>
       </li>
     </ol>
+
+    <div class="make-row"><span class="muted">Make a PDF to send:</span><RouterLink v-for="k in outgoingFor(job)" :key="k" :to="`/jobs/${job.id}/make/${k}`" class="btn small"><FilePen />{{ OUTGOING[k].label }}</RouterLink></div>
 
     <nav class="tabs" aria-label="Job sections">
       <RouterLink :to="{ query: {} }" :aria-current="tab === 'sheet' ? 'page' : undefined"><ClipboardList />Job sheet</RouterLink>

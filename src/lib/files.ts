@@ -5,12 +5,13 @@ import { INVOICE_KINDS, type InvoiceKind } from './jobTypes'
 import { SHIPPING_DOCS, type ShippingDocType } from './shippingDocs'
 import { supabase } from './supabase'
 
-export type FileGroup = 'shipment' | 'invoice' | 'other'
-export type FileKind = 'booking' | ShippingDocType | `invoice_${InvoiceKind}` | 'quotation' | 'customs' | 'delivery' | 'other'
+export type FileGroup = 'shipment' | 'invoice' | 'sent' | 'other'
+export type FileKind = 'booking' | ShippingDocType | `invoice_${InvoiceKind}` | 'quotation' | 'customs' | 'delivery' | 'sent_arrival' | 'sent_si' | 'sent_invoice' | 'other'
 
 export const FILE_GROUPS: Record<FileGroup, { label: string; fills: string }> = {
   shipment: { label: 'Shipment documents', fills: 'Fills in the job sheet' },
   invoice: { label: 'Supplier invoices', fills: 'Fills in the costing sheet' },
+  sent: { label: 'Sent by us', fills: 'Kept as a PDF only' },
   other: { label: 'Other files', fills: 'Kept as a PDF only' },
 }
 export const FILE_KINDS: Record<FileKind, { label: string; group: FileGroup }> = {
@@ -23,6 +24,9 @@ export const FILE_KINDS: Record<FileKind, { label: string; group: FileGroup }> =
   invoice_carrier: { label: `${INVOICE_KINDS.carrier} invoice`, group: 'invoice' },
   invoice_haulier: { label: `${INVOICE_KINDS.haulier} invoice`, group: 'invoice' },
   invoice_agent: { label: `${INVOICE_KINDS.agent} invoice`, group: 'invoice' },
+  sent_arrival: { label: 'Notice of arrival to customer', group: 'sent' },
+  sent_si: { label: 'Shipping instruction', group: 'sent' },
+  sent_invoice: { label: 'Customer invoice', group: 'sent' },
   quotation: { label: 'Quotation', group: 'other' },
   customs: { label: 'Customs form (K1, K2 or receipt)', group: 'other' },
   delivery: { label: 'Delivery order or gate pass', group: 'other' },
