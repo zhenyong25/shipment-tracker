@@ -2,13 +2,13 @@
 import { computed } from 'vue'
 import EmptyState from '../components/EmptyState.vue'
 import JobTable from '../components/JobTable.vue'
-import { nextStep, SI_WARNING_DAYS, siIsUrgent } from '../lib/job'
+import { dueLabel, nextStep, WARNING_DAYS } from '../lib/job'
 import { EXPORT_STEPS, IMPORT_STEPS, JOB_TYPE_IDS, JOB_TYPES } from '../lib/jobTypes'
 import { useJobStore } from '../stores/jobs'
 
 const store = useJobStore()
 const active = computed(() => store.sorted.filter((j) => !j.completed))
-const urgent = computed(() => active.value.filter((j) => siIsUrgent(j)))
+const urgent = computed(() => active.value.filter((j) => dueLabel(j)))
 const waitingFor = (step: string) => active.value.filter((j) => nextStep(j)?.id === step).length
 const pipelines = computed(() =>
   [
@@ -36,8 +36,8 @@ const byType = computed(() => JOB_TYPE_IDS.map((t) => ({ t, n: active.value.filt
       </ol>
     </section>
     <section v-if="urgent.length">
-      <h2>Shipping instruction due</h2>
-      <p class="muted">The SI isn't ticked, and the cut-off is within {{ SI_WARNING_DAYS }} days or has passed. The ETD is used when no cut-off is set.</p>
+      <h2>Needs attention</h2>
+      <p class="muted">Due within {{ WARNING_DAYS }} days, or late. SI due: an export near its cut-off (or ETD) with no SI prepared. K1 due: an import near its ETA with no K1 prepared.</p>
       <JobTable :jobs="urgent" />
     </section>
     <section>

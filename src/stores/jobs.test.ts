@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { applyBooking, applyInvoice, removeInvoice, useJobStore } from './jobs'
 import { CHARGES } from '../lib/charges'
-import { nextStep, siIsUrgent, totals, type SupplierInvoice } from '../lib/job'
+import { dueLabel, nextStep, totals, type SupplierInvoice } from '../lib/job'
 
 const freight = CHARGES.sea_export[0]!.id
 const invoice = (no = 'INV1'): SupplierInvoice => ({
@@ -72,10 +72,10 @@ it('numbers jobs per type and month, and rejects a number already used', () => {
 it('warns about the SI near the cut-off, until it is ticked', () => {
   const store = freshStore()
   const id = store.create('sea_export', 'J1', (j) => Object.assign(j.fields, { etdPol: '2030-01-11', siCutoff: '2030-01-08T12:00' }))
-  expect(siIsUrgent(store.byId(id)!, new Date(2030, 0, 4))).toBe(false)
-  expect(siIsUrgent(store.byId(id)!, new Date(2030, 0, 5))).toBe(true)
+  expect(dueLabel(store.byId(id)!, new Date(2030, 0, 4))).toBe('')
+  expect(dueLabel(store.byId(id)!, new Date(2030, 0, 5))).toBe('SI due')
   store.update(id, (j) => (j.steps.si = '2030-01-05'))
-  expect(siIsUrgent(store.byId(id)!, new Date(2030, 0, 5))).toBe(false)
+  expect(dueLabel(store.byId(id)!, new Date(2030, 0, 5))).toBe('')
 })
 
 it('leaves the job unchanged when saving fails', () => {
@@ -98,7 +98,7 @@ it('runs an import job through its own steps', () => {
   const agent = (no: string): SupplierInvoice => ({ ...invoice(no), kind: 'agent', lines: [{ ...invoice().lines[0]!, chargeId: charge }] })
   const id = store.create('sea_import', 'I1', (j) => Object.assign(j.fields, { etdPol: '2020-01-01' }))
   expect(nextStep(store.byId(id)!)?.id).toBe('im_bl')
-  expect(siIsUrgent(store.byId(id)!)).toBe(false)
+  expect(dueLabel(store.byId(id)!)).toBe('')
   store.update(id, (j) => { applyInvoice(j, agent('A1')); applyInvoice(j, agent('A2')) })
   expect(Object.keys(store.byId(id)!.steps)).toEqual(['im_agent_invoice'])
   store.update(id, (j) => applyInvoice(j, { ...agent('T1'), kind: 'haulier' }))
