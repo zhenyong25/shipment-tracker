@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import EmptyState from '../components/EmptyState.vue'
 import JobTable from '../components/JobTable.vue'
 import { matches, nextStep } from '../lib/job'
-import { EXPORT_STEPS, JOB_TYPE_IDS, JOB_TYPES } from '../lib/jobTypes'
+import { EXPORT_STEPS, IMPORT_STEPS, JOB_TYPE_IDS, JOB_TYPES } from '../lib/jobTypes'
 import { useJobStore } from '../stores/jobs'
 
 const store = useJobStore()
@@ -41,7 +41,9 @@ const results = computed(() =>
         <select v-model="type"><option value="">All</option><option v-for="t in JOB_TYPE_IDS" :key="t" :value="t">{{ JOB_TYPES[t].label }}</option></select>
       </label>
       <label>Next step
-        <select v-model="next"><option value="">All</option><option v-for="s in EXPORT_STEPS" :key="s.id" :value="s.id">{{ s.label }}</option><option value="completed">Completed</option></select>
+        <select v-model="next"><option value="">All</option><option value="completed">Completed</option>
+          <optgroup label="Export"><option v-for="s in EXPORT_STEPS" :key="s.id" :value="s.id">{{ s.label }}</option></optgroup>
+          <optgroup label="Import"><option v-for="s in IMPORT_STEPS" :key="s.id" :value="s.id">{{ s.label }}</option></optgroup></select>
       </label>
     </div>
     <p class="muted" role="status">{{ results.length }} of {{ store.jobs.length }} shown</p>

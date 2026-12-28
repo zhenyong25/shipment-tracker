@@ -6,7 +6,7 @@ import CostingSheet from '../components/CostingSheet.vue'
 import FieldGroups from '../components/FieldGroups.vue'
 import JobDocuments from '../components/JobDocuments.vue'
 import { customer, formatDate, progressLabel, siIsUrgent, toDateString, type Job } from '../lib/job'
-import { JOB_TYPES } from '../lib/jobTypes'
+import { isImport, JOB_TYPES } from '../lib/jobTypes'
 import { useJobStore } from '../stores/jobs'
 
 const props = defineProps<{ id: string }>()
@@ -51,7 +51,7 @@ function remove() {
     <div class="head">
       <div>
         <h1>{{ job.jobNo }}</h1>
-        <p class="muted">{{ def.label }} · {{ customer(job) || 'Customer not set' }} · {{ job.fields.pol || '?' }} → {{ job.fields.pod || '?' }} · ETD {{ formatDate(job.fields.etdPol) }}</p>
+        <p class="muted">{{ def.label }} · {{ customer(job) || 'Customer not set' }} · {{ job.fields.pol || '?' }} → {{ job.fields.pod || '?' }} · {{ isImport(job.type) ? `ETA ${formatDate(job.fields.etaPod)}` : `ETD ${formatDate(job.fields.etdPol)}` }}</p>
         <span class="badges">
           <span class="badge" :class="{ done: job.completed }">{{ job.completed || !def.steps.length ? progressLabel(job) : `Next: ${progressLabel(job)}` }}</span>
           <span v-if="siIsUrgent(job)" class="badge late">SI due</span>
@@ -64,10 +64,10 @@ function remove() {
     </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
 
-    <ol v-if="def.steps.length" class="steps">
-      <li v-for="(s, i) in def.steps" :key="s.id">
+    <ol v-if="def.steps.length" class="steps" :style="{ '--count': def.steps.length }">
+      <li v-for="s in def.steps" :key="s.id">
         <button type="button" :aria-pressed="!!job.steps[s.id]" @click="toggleStep(s.id)">
-          <span class="dot">{{ job.steps[s.id] ? '✓' : i + 1 }}</span>
+          <span class="dot">{{ job.steps[s.id] ? '✓' : s.no }}</span>
           <strong>{{ s.label }}</strong>
           <small>{{ job.steps[s.id] ? formatDate(job.steps[s.id]) : 'Not done' }}</small>
         </button>
