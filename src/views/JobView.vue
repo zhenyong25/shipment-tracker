@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import NotFoundView from './NotFoundView.vue'
 import CostingSheet from '../components/CostingSheet.vue'
 import FieldGroups from '../components/FieldGroups.vue'
+import LivePanel from '../components/LivePanel.vue'
 import MoneyStrip from '../components/MoneyStrip.vue'
 import CargoSheet from '../components/CargoSheet.vue'
 import CustomsSheet from '../components/CustomsSheet.vue'
@@ -119,6 +120,7 @@ async function remove() {
     <HistoryList v-else-if="tab === 'history'" :job-id="job.id" :version="store.pending.length ? undefined : job.updatedAt" />
     <template v-else>
       <p class="muted">Changes save as you leave each box.<template v-if="job.bookingFile"> Filled from {{ job.bookingFile }}.</template></p>
+      <LivePanel v-if="isShared && hasVoyage(job)" :job="job" :save="save" />
       <FieldGroups :job="job" :save="save" />
     </template>
   </template>

@@ -1,6 +1,6 @@
 import { permitProblems } from './customs'
 import { freeText, hasFreeTime, urgentContainers } from './freeTime'
-import { nextStep, toDateString, type Job } from './job'
+import { formatDate, nextStep, toDateString, type Job } from './job'
 import { isImport, JOB_TYPES } from './jobTypes'
 import { billStep, daysSince, isReadyToBill } from './money'
 
@@ -30,6 +30,8 @@ const DEADLINES: { step: string; name: string; by: (j: Job) => string | undefine
 ]
 /** How long before the ETA or ETD a missing permit shows up. */
 const PERMIT_DAYS = 14
+/** How long a new ETA from the carrier shows up. */
+const MOVED_DAYS = 2
 export const ARRIVING_DAYS = 7
 const inDays = (n: number) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`)
 
@@ -67,6 +69,10 @@ function tasksOf(job: Job, now: Date): Task[] {
         text: left < 0 ? `${name} is ${-left} ${left === -1 ? 'day' : 'days'} late` : `${name} is due ${inDays(left)}`,
         action: tickAction(step, `${name} done`, `${name} is done for ${job.jobNo}.`),
       })
+    }
+    const moved = job.live?.moved
+    if (moved && !job.live!.arrived && daysSince(moved.on, now) <= MOVED_DAYS) {
+      tasks.push({ kind: 'late', tone: moved.to > moved.from ? 'late' : 'soon', days: 0, tab: 'sheet', text: `ETA moved from ${formatDate(moved.from)} to ${formatDate(moved.to)}` })
     }
     const travels = isImport(job.type) ? job.fields.etaPod : job.fields.etdPol
     const permits = travels && -daysSince(travels, now) <= PERMIT_DAYS ? permitProblems(job) : []

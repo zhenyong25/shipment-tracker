@@ -864,3 +864,7 @@ a.badge { text-decoration: none; } .panel > .head h2 { overflow-wrap: anywhere; 
 /* Customers */
 .aging-tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } .aging-tiles dd { font-size: 1.25rem; } .markup .new-name { width: min(320px, 70vw); } .pay-form { flex: 1 1 100%; } .aging.nil { color: var(--muted); }
 @media (min-width: 721px) and (max-width: 1000px) { .record-list .aging { display: none; } }
+
+/* Live tracking */
+.live-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px 20px; margin: 4px 0 12px; } .live-facts dt { color: var(--muted); font-size: .875rem; } .live-facts dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; } .live-facts small { font-weight: 400; }
+.live .row { flex-wrap: wrap; align-items: end; } .live-pick { display: grid; gap: 6px; min-width: 0; } .live-pick select { max-width: 100%; }

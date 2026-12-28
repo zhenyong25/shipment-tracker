@@ -5,6 +5,7 @@ import { explain } from './database'
 import { FILE_KINDS, type StoredFile } from './files'
 import { formatDate, money, type ChargeEntry, type Container, type ReceivedDoc, type SupplierInvoice } from './job'
 import { fieldLabel, JOB_TYPES, type JobType } from './jobTypes'
+import type { Live } from './live'
 import type { Bill, Receipt } from './customers'
 import type { PriceLine, Quote } from './quotes'
 import type { RecordKind } from './records'
@@ -115,6 +116,13 @@ function words({ path: [group = '', key = ''], from, to }: Difference, type: Job
         ...gone.map((c): Line => ({ mark: 'delete', text: `Removed container ${c.no || 'without a number'}` })),
         ...both.flatMap(([a, b]) => Object.entries(CONTAINER).filter(([k]) => (a[k as keyof Container] || '') !== (b[k as keyof Container] || '')).map(([k, name]) => edit(`Container ${b.no}, ${name}`, a[k as keyof Container] || undefined, b[k as keyof Container]))),
       ]
+    }
+    case 'live': {
+      const [a, b] = [from, to] as (Live | undefined)[]
+      if (!b) return [{ mark: 'delete', text: 'Stopped live tracking', detail: a?.number }]
+      if (!a || a.id !== b.id) return [{ mark: 'add', text: 'Started live tracking', detail: b.number }]
+      const news = [b.eta !== a.eta && b.eta && `ETA ${show(b.eta)}`, b.etd !== a.etd && b.etd && `ETD ${show(b.etd)}`, JSON.stringify(a.last) !== JSON.stringify(b.last) && b.last && `${b.last.text} on ${show(b.last.on)}`].filter(Boolean)
+      return [{ mark: 'edit', text: 'Live tracking brought news from the carrier', detail: news.join(', ') || undefined }]
     }
     case 'receipts': {
       const { gone, added, both } = pairs<Receipt>(from, to, (x) => x.id)
