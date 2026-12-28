@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { Coins, ListFilter, Pencil, ReceiptText, Signature, Trash2, TrendingDown, TrendingUp, Upload, Wallet } from '@lucide/vue'
+import { Coins, Eye, ListFilter, Pencil, ReceiptText, Signature, Trash2, TrendingDown, TrendingUp, Upload, Wallet } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { CHARGES, type ChargeRow } from '../lib/charges'
 import { ask } from '../lib/confirm'
+import { FILE_KINDS, viewing } from '../lib/files'
 import InvoiceForm from './InvoiceForm.vue'
 import { formatDate, invoiceKind, invoiceLinesFor, invoiceTotal, money, sum, totals, type ChargeEntry, type Job } from '../lib/job'
 import { INVOICE_KINDS, JOB_TYPES } from '../lib/jobTypes'
@@ -38,6 +39,7 @@ function setRate(e: Event) {
   const value = parse(e)
   props.save((job) => (job.fxRate = value))
 }
+const pdfOf = (no: string) => props.job.files?.find((f) => FILE_KINDS[f.kind].group === 'invoice' && f.refNo.toLowerCase() === no.trim().toLowerCase())
 async function confirmRemove(no: string) {
   if (await ask(`Remove invoice ${no}?`, 'Its costs are taken off this job too.', 'Remove invoice')) props.save((job) => removeInvoice(job, no))
 }
@@ -73,7 +75,7 @@ const columns = computed(() =>
     <div class="head">
       <h2><ReceiptText />Supplier invoices</h2>
       <div class="row">
-        <RouterLink to="/upload" class="btn"><Upload />Upload PDF</RouterLink>
+        <RouterLink :to="`/upload?job=${job.id}`" class="btn"><Upload />Upload PDF</RouterLink>
         <button v-if="!adding" type="button" class="btn" @click="adding = true"><Pencil />Enter by hand</button>
       </div>
     </div>
@@ -83,7 +85,8 @@ const columns = computed(() =>
       <li v-for="inv in job.invoices" :key="inv.invoiceNo">
         <span><strong>{{ inv.invoiceNo }}</strong> · {{ formatDate(inv.date) }} · RM {{ money(invoiceTotal(inv)) }}<small>{{ INVOICE_KINDS[invoiceKind(inv)] }}<template v-if="inv.supplier">: {{ inv.supplier }}</template> · {{ inv.fileName || 'entered by hand' }}</small>
           <small v-if="inv.paidByCustomer"><strong>Paid by the customer, so not in your costs</strong></small></span>
-        <button type="button" class="icon-btn danger" :aria-label="`Remove invoice ${inv.invoiceNo}`" title="Remove" @click="confirmRemove(inv.invoiceNo)"><Trash2 /></button>
+        <span class="file-tools"><button v-if="pdfOf(inv.invoiceNo)" type="button" class="icon-btn" title="View PDF" :aria-label="`View PDF of invoice ${inv.invoiceNo}`" @click="viewing = pdfOf(inv.invoiceNo)"><Eye /></button>
+        <button type="button" class="icon-btn danger" :aria-label="`Remove invoice ${inv.invoiceNo}`" title="Remove" @click="confirmRemove(inv.invoiceNo)"><Trash2 /></button></span>
       </li>
     </ul>
   </section>

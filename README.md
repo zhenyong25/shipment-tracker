@@ -9,7 +9,7 @@ Tracks freight forwarding jobs from quotation to billing. Built with Vue 3, Pini
 - See imports and exports on a 3D globe, with the progress of each one beside it
 - Follow the export and import steps, the document checklist and the profit of each job
 
-PDFs are read in the browser and aren't sent anywhere. Supported so far: Sinokor bookings and invoices,
+PDFs are read in the browser, and kept in the file storage once they are saved to a job. Supported so far: Sinokor bookings and invoices,
 CMA CGM / CNC waybills, arrival notices and invoices, Superb Logistics haulage invoices, JinkoSolar commercial invoices
 and packing lists, and Chinese Form E. Scans have no text to read.
 
@@ -38,6 +38,7 @@ Needs Node.js 22 or later.
 - `src/stores/jobs.ts`: the Pinia store. All changes go through it.
 - `src/lib/storage.ts`: jobs kept in the browser
 - `src/lib/database.ts`: jobs kept in the shared database
+- `src/lib/files.ts`: the PDFs that belong to jobs
 - `supabase/schema.sql`: the database's tables and access rules
 
 ## Shared database and login
@@ -45,7 +46,7 @@ Needs Node.js 22 or later.
 Uses [Supabase](https://supabase.com). Once, for the project:
 
 1. Create a project. Choose the Southeast Asia (Singapore) region.
-2. In the SQL Editor, paste all of `supabase/schema.sql` and run it.
+2. In the SQL Editor, paste all of `supabase/schema.sql` and run it. Do this again whenever that file changes.
 3. In the Authentication settings, turn off "Allow new users to sign up".
 4. Put the project URL and the publishable key (`sb_publishable_…`) in `src/config.ts`.
    Never put the secret key or the database password in this repository.
@@ -66,6 +67,8 @@ How it works:
 - Only people on the staff list can see or change anything. All of them can see and change every job.
 - Other people's changes appear within about 30 seconds. If two people change the same job, both changes are kept;
   if they change the same box, the last one wins.
+- Uploaded PDFs are kept in the private storage bucket `documents`, up to 20 MB each. Only staff who are signed in can open them.
+  Deleting a job doesn't delete its PDFs, so the project owner can still find them in the Supabase dashboard.
 - Deleted jobs are kept in the table `private.deleted_jobs`, which only the project owner can see.
 - The free plan has no automatic backups. Use a paid plan before relying on this for real work.
 

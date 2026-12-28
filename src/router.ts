@@ -6,6 +6,7 @@ import JobListView from './views/JobListView.vue'
 import JobView from './views/JobView.vue'
 import NewJobView from './views/NewJobView.vue'
 import UploadView from './views/UploadView.vue'
+import DocumentsView from './views/DocumentsView.vue'
 import AccountView from './views/AccountView.vue'
 import NotFoundView from './views/NotFoundView.vue'
 
@@ -16,7 +17,8 @@ export const router = createRouter({
     { path: '/jobs', component: JobListView, meta: { title: 'Jobs' } },
     { path: '/jobs/new', component: NewJobView, meta: { title: 'New job' } },
     { path: '/jobs/:id', component: JobView, props: true, meta: { title: 'Job' } },
-    { path: '/upload', component: UploadView, meta: { title: 'Upload document' } },
+    { path: '/upload', component: UploadView, meta: { title: 'Upload documents' } },
+    { path: '/documents', component: DocumentsView, meta: { title: 'Documents' } },
     ...(isShared ? [{ path: '/account', component: AccountView, meta: { title: 'Account' } }] : []),
     { path: '/:path(.*)*', component: NotFoundView, meta: { title: 'Page not found' } },
   ],

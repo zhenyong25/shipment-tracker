@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArrowRight, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, Pause, Plane, Play, Ship, TriangleAlert } from '@lucide/vue'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import BrandMark from '../components/BrandMark.vue'
 import type { Inset } from '../lib/globe'
 import { VERSION } from '../config'
@@ -9,6 +10,8 @@ import { useSessionStore } from '../stores/session'
 
 const ShipmentGlobe = defineAsyncComponent(() => import('../components/ShipmentGlobe.vue'))
 const session = useSessionStore()
+const route = useRoute()
+const router = useRouter()
 const email = ref('')
 const password = ref('')
 const visible = ref(false)
@@ -23,6 +26,8 @@ async function signIn() {
   error.value = ''
   try {
     await session.signIn(email.value, password.value)
+    // Straight to the globe, except from a link to one job.
+    if (!route.path.startsWith('/jobs/')) router.replace('/')
   } catch (e) {
     error.value = (e as Error).message
     busy.value = false

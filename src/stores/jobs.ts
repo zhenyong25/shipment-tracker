@@ -1,6 +1,7 @@
 import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import { isShared } from '../config'
+import { files, localFiles, type StoredFile } from '../lib/files'
 import { jobDatabase, type JobDatabase, type JobRow } from '../lib/database'
 import { invoiceKind, newJob, toDateString, type Job, type SupplierInvoice } from '../lib/job'
 import { INVOICE_STEPS, JOB_TYPES, type JobType } from '../lib/jobTypes'
@@ -192,6 +193,7 @@ export function setupJobs(database?: JobDatabase) {
   async function importJob(job: Job) {
     if (byId(job.id)) return
     checkJobNo(job.jobNo)
+    for (const f of job.files ?? []) await files.put(f.id, await localFiles.get(f.id))
     await insert(copy(job))
   }
 
@@ -206,7 +208,7 @@ export function setupJobs(database?: JobDatabase) {
 
   return {
     jobs, sorted, pending, loaded, offline, problem,
-    byId, byBlNo, invoiceOwner, assertNewInvoice, suggestJobNo, create, update, remove, importJob, loadSample, refresh, clear,
+    byId, byBlNo, checkJobNo, invoiceOwner, assertNewInvoice, suggestJobNo, create, update, remove, importJob, loadSample, refresh, clear,
   }
 }
 
@@ -267,3 +269,9 @@ export function removeInvoice(job: Job, invoiceNo: string) {
   // Only the "invoice received" steps are undone. The work itself still happened.
   for (const step of INVOICE_STEPS[kind]) if (step.endsWith('_invoice')) delete job.steps[step]
 }
+
+/** Lists a PDF in the job. The same one is only listed once. */
+export function addFile(job: Job, file: StoredFile) {
+  if (!job.files?.some((f) => f.id === file.id || f.hash === file.hash)) job.files = [...(job.files ?? []), file]
+}
+export const removeFile = (job: Job, id: string) => { job.files = job.files?.filter((f) => f.id !== id) }
