@@ -1,7 +1,9 @@
 import { jsPDF } from 'jspdf'
+import { encode } from 'uqr'
 import { logoUrl } from './brand'
 import type { Company } from './company'
 import { formatDate, money, sum } from './job'
+import { publicLink, type EInvoice } from './einvoice'
 import { sstByRate, sstOn } from './sst'
 import { draftTotal, OUTGOING, tidy, type Draft } from './outgoing'
 
@@ -14,7 +16,7 @@ let logo: Promise<Uint8Array | undefined> | undefined
 const loadLogo = () => (logo ??= logoUrl ? fetch(logoUrl).then(async (r) => (r.ok ? new Uint8Array(await r.arrayBuffer()) : undefined)).catch(() => undefined) : Promise.resolve(undefined))
 
 /** Writes a draft as an A4 PDF with real, searchable text. */
-export async function writePdf(d: Draft, company: Company): Promise<Blob> {
+export async function writePdf(d: Draft, company: Company, einvoice?: EInvoice): Promise<Blob> {
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
   const title = d.kind === 'quotation' ? 'QUOTATION' : OUTGOING[d.kind].title
   pdf.setProperties({ title: `${title} ${d.number}`, author: company.name })
@@ -120,6 +122,24 @@ export async function writePdf(d: Draft, company: Company): Promise<Blob> {
     paragraph('Payment')
     font(10)
     paragraph(company.payment)
+  }
+
+  const link = publicLink(einvoice)
+  if (link) {
+    const { data, size } = encode(link, { ecc: 'M', border: 0 })
+    const side = 28
+    y += 8
+    room(side + 2)
+    const [top, dot] = [y - 3, side / size]
+    pdf.setFillColor('#000')
+    data.forEach((row, i) => row.forEach((dark, k) => { if (dark) pdf.rect(LEFT + k * dot, top + i * dot, dot + 0.01, dot + 0.01, 'F') }))
+    font(10, true)
+    paragraph(einvoice!.live ? 'e-Invoice validated by LHDN' : 'TEST ONLY. This is not an e-invoice.', LEFT + side + 6)
+    font(8.5, false, GREY)
+    paragraph(`LHDN number: ${einvoice!.uuid}`, LEFT + side + 6)
+    if (einvoice!.validatedAt) paragraph(`Validated: ${new Date(einvoice!.validatedAt).toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'medium', timeStyle: 'short' })}`, LEFT + side + 6)
+    paragraph('Scan the code to check it at LHDN.', LEFT + side + 6)
+    y = Math.max(y, top + side + 4)
   }
 
   const pages = pdf.getNumberOfPages()

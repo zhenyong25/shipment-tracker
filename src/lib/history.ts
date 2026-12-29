@@ -6,6 +6,7 @@ import { FILE_KINDS, type StoredFile } from './files'
 import { formatDate, money, type ChargeEntry, type Container, type ReceivedDoc, type SupplierInvoice } from './job'
 import { fieldLabel, JOB_TYPES, type JobType } from './jobTypes'
 import { findCharge, type SstRates } from './sst'
+import type { EInvoice, TaxParty } from './einvoice'
 import type { Live } from './live'
 import type { Bill, Receipt } from './customers'
 import type { PriceLine, Quote } from './quotes'
@@ -44,7 +45,7 @@ export async function fetchHistory(only: { jobId?: string; userId?: string; jobN
 const NAMES: Record<string, string> = {
   jobNo: 'Job number', type: 'Kind of job', fxRate: 'USD rate', freeDays: 'Free days', dischargedOn: 'Discharged on', bookingFile: 'Booking file', bookingDate: 'Booking date',
   quoteNo: 'Made from quotation',
-  name: 'Name', details: 'Address and contact', payment: 'Payment details', sstNo: 'SST registration number',
+  name: 'Name', details: 'Address and contact', payment: 'Payment details', sstNo: 'SST registration number', msic: 'Kind of business',
 }
 const PRICES: Record<keyof Amounts, string> = { planned: 'planned cost', cost: 'cost', amount: 'selling price', costUsd: 'cost in USD', amountUsd: 'selling price in USD' }
 const CONTAINER: Record<string, string> = { seal: 'seal', size: 'size', delivery: 'delivery', advise: 'advise', place: 'place', returned: 'returned empty' }
@@ -125,6 +126,7 @@ function words({ path: [group = '', key = ''], from, to }: Difference, type: Job
       const news = [b.eta !== a.eta && b.eta && `ETA ${show(b.eta)}`, b.etd !== a.etd && b.etd && `ETD ${show(b.etd)}`, JSON.stringify(a.last) !== JSON.stringify(b.last) && b.last && `${b.last.text} on ${show(b.last.on)}`].filter(Boolean)
       return [{ mark: 'edit', text: 'Live tracking brought news from the carrier', detail: news.join(', ') || undefined }]
     }
+    case 'tax': return [taxWords(from, to)]
     case 'sstRates': {
       const [a, b] = [from ?? {}, to ?? {}] as SstRates[]
       return Object.keys({ ...a, ...b }).filter((k) => a[k] !== b[k]).map((k) => edit(`SST on ${findCharge(k)?.label ?? 'a charge'}`, a[k], b[k], (v) => (v === undefined ? 'as usual' : v ? `${v}%` : 'none')))
@@ -135,6 +137,15 @@ function words({ path: [group = '', key = ''], from, to }: Difference, type: Job
       return [...added.map((x): Line => ({ mark: 'add', text: 'Entered a payment from the customer', detail: text(x) })), ...gone.map((x): Line => ({ mark: 'delete', text: 'Removed a payment from the customer', detail: text(x) })), ...both.filter(([a, b]) => JSON.stringify(a) !== JSON.stringify(b)).map(([a, b]) => edit('Payment', a, b, (v) => text(v as Receipt)))]
     }
     case 'bill': return [edit('Billed', from, to, (v) => (v ? `RM ${money((v as Bill).amount)} on ${(v as Bill).no}, ${show((v as Bill).date)}` : 'empty'))]
+    case 'einvoice': {
+      const [a, b] = [from, to] as (EInvoice | undefined)[]
+      if (!b) return [{ mark: 'delete', text: 'Removed the e-invoice', detail: a?.no }]
+      const what = b.live ? 'e-invoice' : 'test e-invoice'
+      if (b.sentAt !== a?.sentAt) return [{ mark: 'share', text: `Sent the ${what} to LHDN`, detail: `${b.no}, RM ${money(b.amount)}` }]
+      if (b.status === a.status) return []
+      return [{ mark: b.status === 'Valid' ? 'done' : b.status === 'Cancelled' ? 'delete' : 'edit', detail: b.reason ?? b.errors?.[0] ?? b.no,
+        text: { Sending: `Sent the ${what} to LHDN`, Submitted: `LHDN received the ${what}`, Valid: `LHDN approved the ${what}`, Invalid: `LHDN refused the ${what}`, Cancelled: `Cancelled the ${what}` }[b.status] }]
+    }
     case 'cargo': {
       const { gone, added, both } = pairs<CargoLine>(from, to, (l) => l.id)
       return [
@@ -168,6 +179,7 @@ function words({ path: [group = '', key = ''], from, to }: Difference, type: Job
 }
 
 const RECORDS: Record<RecordKind, string> = { quote: 'quotation', rate: 'carrier rate', customer: 'customer' }
+const taxWords = (from: unknown, to: unknown) => edit('Tax details', from, to, (v) => Object.values((v ?? {}) as TaxParty).filter(Boolean).join(', ') || 'empty')
 const RECORD_NAMES: Record<string, string> = {
   name: 'Name', contact: 'Contact person', email: 'Email', phone: 'Phone', address: 'Address', limit: 'Credit limit', termDays: 'Days to pay',
   no: 'Number', type: 'Kind of job', status: 'Status', date: 'Date', validFrom: 'Valid from', validUntil: 'Valid until', customer: 'Customer', pol: 'From', pod: 'To', carrier: 'Carrier', transit: 'Transit time', description: 'Goods', fxRate: 'USD rate', notes: 'Notes',
@@ -183,6 +195,7 @@ function recordWords({ path: [key = ''], from, to }: Difference, type: JobType):
     ]
   }
   if (key === 'cargo') return [edit('Cargo', from, to, (v) => { const c = (v ?? {}) as Quote['cargo']; return [c.c20 && `${c.c20} × 20'`, c.c40 && `${c.c40} × 40'`, c.packages && `${c.packages} packages`, c.weight && `${show(c.weight)} kg`, c.cbm && `${show(c.cbm)} CBM`].filter(Boolean).join(', ') || 'empty' })]
+  if (key === 'tax') return [taxWords(from, to)]
   return [edit(RECORD_NAMES[key] ?? key, from, to, key === 'type' ? (v) => JOB_TYPES[v as JobType]?.label ?? show(v) : show)]
 }
 const isRecord = (about: HistoryEntry['about']): about is RecordKind => about in RECORDS

@@ -12,6 +12,7 @@
     "run_worker_first": ["/api/*"]
   },
   // The same two public values as in src/config.ts. The ShipsGo key is a secret: SHIPSGO_TOKEN, only in the Cloudflare dashboard.
+  // So are the MyInvois keys: MYINVOIS_CLIENT_ID, MYINVOIS_CLIENT_SECRET and MYINVOIS_MODE.
   "vars": {
     "SUPABASE_URL": "https://ccyjznbqfwepcwpkpljl.supabase.co",
     "SUPABASE_KEY": "sb_publishable_ozn7oFHhKc_os0OpFfW7Pg_ZGIQ90eY"

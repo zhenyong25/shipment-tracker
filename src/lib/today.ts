@@ -58,6 +58,10 @@ function tasksOf(job: Job, now: Date): Task[] {
       } : undefined,
     })
   }
+  const sent = job.einvoice
+  if (sent?.live && (sent.status === 'Invalid' || sent.status === 'Sending')) {
+    tasks.push({ kind: 'late', tone: 'late', days: 0, tab: 'costing', text: sent.status === 'Invalid' ? `LHDN refused e-invoice ${sent.no}` : `Check whether e-invoice ${sent.no} arrived at LHDN` })
+  }
   if (!job.completed) {
     for (const { step, name, by, lead } of DEADLINES) {
       const date = by(job)

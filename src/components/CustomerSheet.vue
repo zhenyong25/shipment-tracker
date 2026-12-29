@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { BadgeCheck, Check, CheckCheck, Contact, ReceiptText, Save, Trash2, TriangleAlert, Wallet } from '@lucide/vue'
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ask } from '../lib/confirm'
 import { accountOf, BUCKETS, creditWarning, DEFAULT_TERM, type Customer, type Owed, type Receipt } from '../lib/customers'
 import { formatDate, money, toDateString, type Job } from '../lib/job'
 import { useRecordForm } from '../lib/recordForm'
+import { checkEinvoiceState } from '../lib/einvoicing'
 import { useJobStore } from '../stores/jobs'
 import { useRecordStore } from '../stores/records'
+import TaxFields from './TaxFields.vue'
 
 const props = defineProps<{ name: string }>()
 const jobs = useJobStore()
@@ -19,6 +21,8 @@ function number(key: 'limit' | 'termDays', e: Event) {
   if (value === '' || !(Number(value) >= 0)) delete form[key]
   else form[key] = Number(value)
 }
+
+onMounted(checkEinvoiceState)
 
 // --- Payments ---
 const paying = ref('')
@@ -98,6 +102,7 @@ const more = ref(false)
       <label class="wide">Address <textarea v-model="form.address" rows="2" maxlength="600" /></label>
       <label class="wide">Notes <textarea v-model="form.notes" rows="2" maxlength="2000" /></label>
     </div>
+    <details class="einv-own"><summary>Tax details for e-invoices</summary><TaxFields :tax="form.tax" @change="form.tax = $event" /></details>
     <div class="row after"><button class="btn primary" :disabled="busy || (!changed && !!version)"><component :is="changed || !version ? Save : Check" />{{ busy ? 'Saving…' : changed || !version ? 'Save customer' : 'Saved' }}</button></div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
   </form>

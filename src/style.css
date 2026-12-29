@@ -871,3 +871,9 @@ a.badge { text-decoration: none; } .panel > .head h2 { overflow-wrap: anywhere; 
 
 /* SST */
 .sst-pick { width: auto; min-width: 120px; padding: 7px 10px; } .sst-pick.loss { border-color: var(--late); }
+
+/* E-invoices */
+.einv { margin-bottom: 24px; } .uid { overflow-wrap: anywhere; }
+.einv-own { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; } .einv-own summary { cursor: pointer; font-weight: 600; } .einv-own .form { margin-top: 14px; }
+.lacks { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; } .lacks li { display: flex; gap: 8px; } .lacks svg { flex: none; margin-top: 3px; color: var(--late); }
+.einv .notice ul { margin: 6px 0 0; padding-left: 18px; overflow-wrap: anywhere; } .einv-cancel { margin-top: 14px; }

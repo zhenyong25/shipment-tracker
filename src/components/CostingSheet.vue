@@ -5,6 +5,7 @@ import { CHARGES, type ChargeRow } from '../lib/charges'
 import { cargoTotals, containerCounts, quantityOf, UNIT_IDS, UNITS, type PerUnit, type Unit } from '../lib/cargo'
 import { ask } from '../lib/confirm'
 import { FILE_KINDS, viewing } from '../lib/files'
+import EinvoicePanel from './EinvoicePanel.vue'
 import InvoiceForm from './InvoiceForm.vue'
 import { formatDate, invoiceKind, invoiceLinesFor, invoiceTotal, money, overPlan, sum, toDateString, type ChargeEntry, type Job } from '../lib/job'
 import { INVOICE_KINDS, JOB_TYPES } from '../lib/jobTypes'
@@ -99,6 +100,7 @@ const columns = computed(() =>
 </script>
 
 <template>
+  <EinvoicePanel v-if="job.bill" :job="job" />
   <section>
     <div class="head">
       <h2><ReceiptText />Supplier invoices</h2>

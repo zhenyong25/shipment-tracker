@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { isShared } from '../config'
 import { explain } from './database'
+import type { TaxParty } from './einvoice'
 import type { SstRates } from './sst'
 import { supabase } from './supabase'
 
@@ -10,6 +11,8 @@ export interface Company {
   /** Service tax registration. Without it no SST is charged. */
   sstNo?: string
   sstRates?: SstRates
+  /** For e-invoices. */
+  tax?: TaxParty; msic?: string
 }
 const KEY = 'shipment-tracker:letterhead'
 const EMPTY: Company = { name: 'RAF International Forwarding (M) Sdn Bhd', details: '', payment: '' }

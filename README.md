@@ -124,6 +124,24 @@ Uses [ShipsGo](https://shipsgo.com), for sea and air. Following a new shipment u
 Then open a sea or air job and choose "Follow shipment" on its job sheet. ShipsGo gets the BL, booking, container or air waybill number, and nothing else about the job.
 Followed jobs are checked every 6 hours while someone has the app open. It only works on the published app, not with `npm run dev`.
 
+## SST
+
+SST is only charged once the company's SST registration number is under Letterhead, on the page of a customer invoice. The first rate of each charge comes from the tax codes on the costing sheets. Have your tax agent check the rates once.
+
+## E-invoices (LHDN MyInvois)
+
+**Start with LHDN's test system.** Nothing sent there has a legal meaning. The app uses it until you switch it.
+
+1. Sign in to the [MyInvois test portal](https://preprod.myinvois.hasil.gov.my) for the company, open the taxpayer profile and register an ERP. Copy the client ID and client secret.
+2. In the Cloudflare dashboard, open the `shipment-tracker` Worker, then Settings, then Variables and Secrets.
+3. Add two variables of the type **Secret**: `MYINVOIS_CLIENT_ID` and `MYINVOIS_CLIENT_SECRET`, and deploy. Never put them in this repository.
+4. In the app, open a job with a customer invoice, then Costing, then E-invoice. Fill in your own tax details there, and the customer's on the customer's page. Then send a test.
+
+When the tests are valid and your tax agent has looked at them: register an ERP in the [real portal](https://myinvois.hasil.gov.my) too, replace both secrets with the ones from there, and add a third secret `MYINVOIS_MODE` with the value `live`. To go back to testing, remove it and put the test keys back.
+
+What it doesn't do: credit notes, debit notes, refund notes, self-billed and monthly consolidated e-invoices, tax exemptions, and invoices in another currency. Use the MyInvois portal for those.
+Invoices are sent as version 1.0, which has no digital signature. LHDN has said that version 1.1, which needs a digital certificate, will replace it at a later date.
+
 ## Logo
 
 The logo is `src/assets/brand/logo.png`. It shows in the header and on the sign-in page. To change it, replace that file (`logo.svg` and `logo.webp` work too, but keep only one). The browser tab uses `public/favicon.png`.
